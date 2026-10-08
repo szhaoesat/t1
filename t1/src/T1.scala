@@ -1294,6 +1294,9 @@ class T1(val parameter: T1Parameter)
     io.retire.csr.valid      := false.B
     io.retire.mem.valid      := (slotCommit.asUInt & VecInit(slots.map(_.record.isLoadStore)).asUInt).orR
     lastSlotCommit           := slotCommit.last
+    // Dense completion for the CV-X-IF host, including ordinary lane slots.
+    // Keep lastSlotCommit restricted to the special slot used by rd.valid.
+    io.retire.instDone       := slotCommit.asUInt.orR
   }
 
   layer.block(layers.Verification) {
