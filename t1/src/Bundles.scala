@@ -650,8 +650,8 @@ class T1Retire(xLen: Int) extends Bundle {
   val csr: ValidIO[T1CSRRetire] = Valid(new T1CSRRetire)
   val mem: ValidIO[EmptyBundle] = Valid(new EmptyBundle)
 
-  /** One-cycle pulse: the instruction that was pending is done (its last slot
-    * committed, i.e. `lastSlotCommit` in [[T1]]).
+  /** One-cycle pulse when any instruction slot commits in order. Ordinary lane
+    * slots participate as well as the special slot used by `rd.valid`.
     *
     * `rd`, `csr` and `mem` are *sparse*: `rd` fires only for instructions with a
     * scalar destination, `mem` only for loads/stores, `csr` is not driven yet.
