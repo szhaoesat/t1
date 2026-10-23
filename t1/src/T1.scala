@@ -424,6 +424,12 @@ class T1Interface(parameter: T1Parameter) extends Record {
   def reset  = elements("reset").asInstanceOf[Bool]
   def issue  = elements("issue").asInstanceOf[DecoupledIO[T1Issue]]
   def retire = elements("retire").asInstanceOf[T1Retire]
+  def efmaCtrl:  UInt = elements("efmaCtrl").asInstanceOf[UInt]
+  def efmaAlpha: UInt = elements("efmaAlpha").asInstanceOf[UInt]
+  def efmaBeta:  UInt = elements("efmaBeta").asInstanceOf[UInt]
+  def efmaGamma: UInt = elements("efmaGamma").asInstanceOf[UInt]
+  def efmaC:     UInt = elements("efmaC").asInstanceOf[UInt]
+  def efmaScale: UInt = elements("efmaScale").asInstanceOf[UInt]
   def highBandwidthLoadStorePort: AXI4RWIrrevocable    =
     elements("highBandwidthLoadStorePort").asInstanceOf[AXI4RWIrrevocable]
   def indexedLoadStorePort:       AXI4RWIrrevocable    = elements("indexedLoadStorePort").asInstanceOf[AXI4RWIrrevocable]
@@ -435,6 +441,12 @@ class T1Interface(parameter: T1Parameter) extends Record {
       "reset"                      -> Input(Bool()),
       "issue"                      -> Flipped(Decoupled(new T1Issue(parameter.xLen, parameter.vLen))),
       "retire"                     -> new T1Retire(parameter.xLen),
+      "efmaCtrl"                   -> Input(UInt(32.W)),
+      "efmaAlpha"                  -> Input(UInt(32.W)),
+      "efmaBeta"                   -> Input(UInt(32.W)),
+      "efmaGamma"                  -> Input(UInt(32.W)),
+      "efmaC"                      -> Input(UInt(32.W)),
+      "efmaScale"                  -> Input(UInt(32.W)),
       "highBandwidthLoadStorePort" -> new AXI4RWIrrevocable(parameter.axi4BundleParameter),
       "indexedLoadStorePort"       -> new AXI4RWIrrevocable(parameter.axi4BundleParameter.copy(dataWidth = 32)),
       "om"                         -> Output(Property[AnyClassType]()),
@@ -523,6 +535,13 @@ class T1(val parameter: T1Parameter)
   requestRegCSR.tk  := requestReg.bits.issue.vtype(13, 11)
   requestRegCSR.tm  := requestReg.bits.issue.vtype(29, 16)
   requestRegCSR.tew := requestReg.bits.issue.vtype(5, 3) << requestReg.bits.issue.vtype(10, 9)
+
+  requestRegCSR.efmaCtrl  := requestReg.bits.efmaConfig.efmaCtrl
+  requestRegCSR.efmaAlpha := requestReg.bits.efmaConfig.efmaAlpha
+  requestRegCSR.efmaBeta  := requestReg.bits.efmaConfig.efmaBeta
+  requestRegCSR.efmaGamma := requestReg.bits.efmaConfig.efmaGamma
+  requestRegCSR.efmaC     := requestReg.bits.efmaConfig.efmaC
+  requestRegCSR.efmaScale := requestReg.bits.efmaConfig.efmaScale
 
   // connect virtual channel
 
@@ -698,6 +717,13 @@ class T1(val parameter: T1Parameter)
     requestReg.bits.issue            := io.issue.bits
     requestReg.bits.decodeResult     := decode.decodeResult
     requestReg.bits.instructionIndex := instructionCounter
+    // Snapshot on acceptance, before sequencer/lane queues can delay execution or CSR writes can change the inputs.
+    requestReg.bits.efmaConfig.efmaCtrl  := io.efmaCtrl
+    requestReg.bits.efmaConfig.efmaAlpha := io.efmaAlpha
+    requestReg.bits.efmaConfig.efmaBeta  := io.efmaBeta
+    requestReg.bits.efmaConfig.efmaGamma := io.efmaGamma
+    requestReg.bits.efmaConfig.efmaC     := io.efmaC
+    requestReg.bits.efmaConfig.efmaScale := io.efmaScale
     // vd === 0 && not store type
     requestReg.bits.vdIsV0           := (io.issue.bits.instruction(11, 7) === 0.U) &&
       (io.issue.bits.instruction(6) || !io.issue.bits.instruction(5))

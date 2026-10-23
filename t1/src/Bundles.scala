@@ -265,6 +265,14 @@ class CSRInterface(vlWidth: Int) extends Bundle {
   val tk:  UInt = UInt(4.W)
   val tm:  UInt = UInt(14.W)
   val tew: UInt = UInt(2.W)
+
+  // Captured at T1.issue.fire and retained through lane/slot queues with the instruction.
+  val efmaCtrl:  UInt = UInt(32.W)
+  val efmaAlpha: UInt = UInt(32.W)
+  val efmaBeta:  UInt = UInt(32.W)
+  val efmaGamma: UInt = UInt(32.W)
+  val efmaC:     UInt = UInt(32.W)
+  val efmaScale: UInt = UInt(32.W)
 }
 
 // @todo change this name:(
@@ -403,6 +411,7 @@ class InstructionPipeBundle(parameter: T1Parameter) extends Bundle {
   val instructionIndex: UInt         = UInt(parameter.instructionIndexBits.W)
   val vdIsV0:           Bool         = Bool()
   val writeByte:        UInt         = UInt(parameter.laneParam.vlMaxBits.W)
+  val efmaConfig:       EfmaConfig   = new EfmaConfig
 }
 
 class LSUWriteQueueBundle(param: LSUParameter) extends Bundle {
@@ -583,6 +592,12 @@ class SlotRequestToVFU(parameter: LaneParameter) extends Bundle {
   // vm = 0
   val maskType:     Bool         = Bool()
   val narrow:       Bool         = Bool()
+  val efmaCtrl:  UInt = UInt(32.W)
+  val efmaAlpha: UInt = UInt(32.W)
+  val efmaBeta:  UInt = UInt(32.W)
+  val efmaGamma: UInt = UInt(32.W)
+  val efmaC:     UInt = UInt(32.W)
+  val efmaScale: UInt = UInt(32.W)
   // for float
   val unitSelet:    Option[UInt] = Option.when(parameter.fpuEnable)(UInt(2.W))
   val floatMul:     Option[Bool] = Option.when(parameter.fpuEnable)(Bool())

@@ -19,6 +19,20 @@ import chisel3.util._
 import org.chipsalliance.stdlib.GeneralOM
 import org.chipsalliance.t1.rtl.decoder.{BoolField, Decoder}
 
+/** Per-instruction EFMA configuration, captured with T1.issue.fire.
+  * CTRL[1:0] matches nl_cfg_t: bit 1 selects E/L mode, bit 0 forwards the sign of vs1.
+  * ALPHA/BETA/GAMMA use the low signed Q3.24/Q4.20/Q6.10 bits; C is FP32.
+  * SCALE and CTRL[31:2] are reserved: carried with the request, with no arithmetic effect.
+  */
+class EfmaConfig extends Bundle {
+  val efmaCtrl:  UInt = UInt(32.W)
+  val efmaAlpha: UInt = UInt(32.W)
+  val efmaBeta:  UInt = UInt(32.W)
+  val efmaGamma: UInt = UInt(32.W)
+  val efmaC:     UInt = UInt(32.W)
+  val efmaScale: UInt = UInt(32.W)
+}
+
 object LaneEfmaParam {
   implicit def rw: upickle.default.ReadWriter[LaneEfmaParam] = upickle.default.macroRW
 }
@@ -38,6 +52,12 @@ class LaneEfmaRequest(datapathWidth: Int) extends VFUPipeBundle {
   val src:    Vec[UInt] = Vec(2, UInt(datapathWidth.W))
   val opcode: UInt      = UInt(4.W)
   val mask:   UInt      = UInt((datapathWidth / 8).W)
+  val efmaCtrl:  UInt = UInt(32.W)
+  val efmaAlpha: UInt = UInt(32.W)
+  val efmaBeta:  UInt = UInt(32.W)
+  val efmaGamma: UInt = UInt(32.W)
+  val efmaC:     UInt = UInt(32.W)
+  val efmaScale: UInt = UInt(32.W)
 }
 
 class LaneEfmaResponse(datapathWidth: Int) extends VFUPipeBundle {

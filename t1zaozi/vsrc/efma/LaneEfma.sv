@@ -5,15 +5,16 @@
 // `org.chipsalliance.t1.rtl.LaneEfma` (interface in t1/src/LaneEfma.scala,
 // instantiated from LaneEfmaVFU).
 //
-// It drives the vendored EFMA nonlinear IP (`nl_nonlinear`, FMT=1 -> FP32) with
-// exactly the configuration the wukong_rvv fork uses for the RVV VEML opcode,
-// so the produced values are bit-identical to that copy (the `nl_*.sv` sources
-// are byte-identical; only the surrounding handshake differs):
-//
-//   y = 2^(alpha' * vs2 + beta * log2(vs1) + gamma') + c
-//   alpha' = log2(e) @Q3.24 = 27'sd24204406, beta = 1.0 @Q4.20 = 1<<20,
-//   gamma' = 0, mode = 0 (E-mode / exp), sign_passthru = 1, c = 0
-//   => y = exp(vs2) * vs1
+// It drives the vendored EFMA nonlinear IP (`nl_nonlinear`, FMT=1 -> FP32).
+// Each accepted request supplies a complete configuration:
+//   p = alpha' * vs2 + beta * log2(abs(vs1)) + gamma'
+//   E-mode: y = (sign_passthru ? sign(vs1) : +1) * 2^p + c
+//   L-mode: y = p + c
+// CTRL[1]=mode (0:E, 1:L), CTRL[0]=sign_passthru; CTRL[31:2] reserved.
+// ALPHA[26:0]/BETA[23:0]/GAMMA[15:0] are signed Q3.24/Q4.20/Q6.10;
+// C is an IEEE FP32 additive term. SCALE is reserved (no arithmetic effect).
+// Defaults: CTRL=1, ALPHA=24204406 (log2(e)), BETA=1<<20, GAMMA=C=SCALE=0
+// preserve y = exp(vs2) * vs1, including the sign of vs1.
 //
 // Operand mapping (this is the part that is easy to get backwards): the T1 lane
 // fills `src(0)` from the instruction's *vs1* field and `src(1)` from *vs2*
@@ -40,6 +41,12 @@ module LaneEfma (
   input  logic [31:0] requestIO_bits_src_1,    // vs2: exponent operand  -> nl.a
   input  logic [3:0]  requestIO_bits_opcode,
   input  logic [3:0]  requestIO_bits_mask,
+  input  logic [31:0] requestIO_bits_efmaCtrl,
+  input  logic [31:0] requestIO_bits_efmaAlpha,
+  input  logic [31:0] requestIO_bits_efmaBeta,
+  input  logic [31:0] requestIO_bits_efmaGamma,
+  input  logic [31:0] requestIO_bits_efmaC,
+  input  logic [31:0] requestIO_bits_efmaScale,
   input  logic        responseIO_ready,
   output logic        responseIO_valid,
   output logic [3:0]  responseIO_bits_tag,
@@ -47,16 +54,15 @@ module LaneEfma (
 );
   import nl_config::*;
 
-  // Same constants as hdl/verilog/rvv/design/rvv_backend_eml.sv (wukong_rvv).
-  localparam logic signed [ALPHA_W-1:0] EFMA_ALPHA_EXP = 27'sd24204406;        // alpha' = log2(e), Q3.24
-  localparam logic signed [BETA_W-1:0]  EFMA_BETA_ONE  = 1 << BETA_FRAC_BITS;  // beta   = 1.0,     Q4.20
-
+  // Hold the entire configuration with the operands. In particular, the IP
+  // samples it a cycle after acceptance, so live CSR inputs must not drive it.
+  logic [31:0] ctrl_q, alpha_q, beta_q, gamma_q, c_q, scale_q;
   nl_cfg_t cfg;
-  assign cfg.alpha_prime   = EFMA_ALPHA_EXP;
-  assign cfg.beta          = EFMA_BETA_ONE;
-  assign cfg.gamma_prime   = 16'sd0;
-  assign cfg.mode          = 1'b0;   // E-mode: y = 2^(...) + c
-  assign cfg.sign_passthru = 1'b1;
+  assign cfg.alpha_prime   = $signed(alpha_q[ALPHA_W-1:0]);
+  assign cfg.beta          = $signed(beta_q[BETA_W-1:0]);
+  assign cfg.gamma_prime   = $signed(gamma_q[GAMMA_W-1:0]);
+  assign cfg.mode          = ctrl_q[1];
+  assign cfg.sign_passthru = ctrl_q[0];
 
   wire request_fire = requestIO_valid && requestIO_ready;
 
@@ -65,7 +71,7 @@ module LaneEfma (
   logic [31:0] src0_q, src1_q;   // captured at the accepting edge: src0_q = vs1, src1_q = vs2
   logic [3:0]  tag_q;
 
-  assign requestIO_ready = ~busy;
+  assign requestIO_ready = ~busy && (!responseIO_valid || responseIO_ready);
 
   // ---- IP ------------------------------------------------------------------
   wire [31:0] ip_result;
@@ -76,7 +82,7 @@ module LaneEfma (
     .rst_n     (~reset),
     .a         (src1_q),        // vs2: exponent operand (alpha' * vs2)
     .b         (src0_q),        // vs1: multiplier      (beta * log2(vs1))
-    .c         (32'h0),         // VEML has no additive term
+    .c         (c_q),
     .cfg       (cfg),
     .in_valid  (launch_d),
     .in_ready  (),
@@ -94,6 +100,12 @@ module LaneEfma (
       src0_q               <= 32'h0;
       src1_q               <= 32'h0;
       tag_q                <= 4'h0;
+      ctrl_q               <= 32'h0000_0001;
+      alpha_q              <= 32'd24204406;
+      beta_q               <= 32'h0010_0000;
+      gamma_q              <= 32'h0;
+      c_q                  <= 32'h0;
+      scale_q              <= 32'h0;
       responseIO_valid     <= 1'b0;
       responseIO_bits_tag  <= 4'h0;
       responseIO_bits_data <= 32'h0;
@@ -103,6 +115,12 @@ module LaneEfma (
       if (request_fire) begin
         src0_q <= requestIO_bits_src_0;
         src1_q <= requestIO_bits_src_1;
+        ctrl_q  <= requestIO_bits_efmaCtrl;
+        alpha_q <= requestIO_bits_efmaAlpha;
+        beta_q  <= requestIO_bits_efmaBeta;
+        gamma_q <= requestIO_bits_efmaGamma;
+        c_q     <= requestIO_bits_efmaC;
+        scale_q <= requestIO_bits_efmaScale;
         tag_q  <= requestIO_bits_tag;
         busy   <= 1'b1;
       end
@@ -121,5 +139,7 @@ module LaneEfma (
   // requestIO_bits_opcode / requestIO_bits_mask are unused on purpose: T1 decodes
   // EFMA with a single boolean field (`Decoder.efma`), so every request reaching
   // this VFU is the one custom instruction (`veml.vv`) and the op is fixed.
+  // scale_q and ctrl_q[31:2] are retained as reserved configuration storage;
+  // they deliberately do not select an undocumented scaling operation.
 
 endmodule

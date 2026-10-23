@@ -66,6 +66,13 @@ class TestBench(val parameter: T1Parameter)
 
   dut.io.clock    := clock
   dut.io.reset    := reset
+  // The Spike issue interface has no programmable EFMA CSRs; preserve VEML defaults.
+  dut.io.efmaCtrl  := 1.U(32.W)
+  dut.io.efmaAlpha := 24204406.U(32.W)
+  dut.io.efmaBeta  := (1 << 20).U(32.W)
+  dut.io.efmaGamma := 0.U(32.W)
+  dut.io.efmaC     := 0.U(32.W)
+  dut.io.efmaScale := 0.U(32.W)
   omInstance.t1In := Property(dut.io.om.asAnyClassType)
 
   // uint32_t -> svBitVecVal -> reference type with 7 length.

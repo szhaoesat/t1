@@ -316,6 +316,12 @@ class LaneExecutionBridge(parameter: LaneParameter, isLastSlot: Boolean, slotInd
   vfuRequest.bits.average     := executionRecord.decodeResult(Decoder.average)
   vfuRequest.bits.saturate    := executionRecord.decodeResult(Decoder.saturate)
   vfuRequest.bits.vxrm        := executionRecord.csr.vxrm
+  vfuRequest.bits.efmaCtrl    := executionRecord.csr.efmaCtrl
+  vfuRequest.bits.efmaAlpha   := executionRecord.csr.efmaAlpha
+  vfuRequest.bits.efmaBeta    := executionRecord.csr.efmaBeta
+  vfuRequest.bits.efmaGamma   := executionRecord.csr.efmaGamma
+  vfuRequest.bits.efmaC       := executionRecord.csr.efmaC
+  vfuRequest.bits.efmaScale   := executionRecord.csr.efmaScale
   vfuRequest.bits.vSew        := Mux(
     doubleExecutionInRecord,
     executionRecord.csr.vSew + 1.U,

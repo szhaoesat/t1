@@ -522,6 +522,13 @@ class T1RocketTile(val parameter: T1RocketTileParameter)
   // match connect
   t1.io.issue <> rocket.io.t1.get.issue
   rocket.io.t1.get.retire <> t1.io.retire
+  // Rocket's issue interface does not implement the programmable EFMA CSRs.
+  t1.io.efmaCtrl  := 1.U(32.W)
+  t1.io.efmaAlpha := 24204406.U(32.W)
+  t1.io.efmaBeta  := (1 << 20).U(32.W)
+  t1.io.efmaGamma := 0.U(32.W)
+  t1.io.efmaC     := 0.U(32.W)
+  t1.io.efmaScale := 0.U(32.W)
   // used by trace module
   rocket.io.bpwatch    := DontCare
   // don't use for now, this is design for report the custom cease status.
