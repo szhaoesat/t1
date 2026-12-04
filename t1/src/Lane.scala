@@ -1398,7 +1398,9 @@ class Lane(val parameter: LaneParameter) extends Module with SerializableModule[
   tokenManager.topWriteDeq.valid := afterCheckDequeueFire(parameter.chainingSize)
   tokenManager.topWriteDeq.bits  := allVrfWriteAfterCheck(parameter.chainingSize).instructionIndex
 
-  tokenManager.maskUnitLastReport := lsuLastReport
+  tokenManager.maskUnitLastReport    := lsuLastReport
+  tokenManager.laneRequestFire.valid := laneRequest.fire
+  tokenManager.laneRequestFire.bits  := laneRequest.bits.instructionIndex
   tokenManager.laneIndex          := laneIndex
 
   tokenManager.instNeedWaitWrite.valid := laneRequest.fire && laneRequest.bits.decodeResult(Decoder.writeCount)

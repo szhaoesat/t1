@@ -305,4 +305,4 @@ cmdopt = "--dLen 512 --extensions zvl512b --extensions zve32x --extensions rv_xe
 cmdopt = "--dLen 512 --extensions zvl1024b --extensions zve32x --laneScale 1 --chainingSize 4 --vrfBankSize 2 --vrfRamType p0rw --vfuInstantiateParameter minimal"
 
 [cva6_tile_vlen1024_dlen512_efma]
-cmdopt = "--dLen 512 --extensions zvl1024b --extensions zve32x --extensions rv_xefma --laneScale 1 --chainingSize 4 --vrfBankSize 2 --vrfRamType p0rw --vfuInstantiateParameter minimal"
+cmdopt = "--dLen 512 --extensions zvl1024b --extensions zve32f --extensions rv_xefma --laneScale 1 --chainingSize 4 --vrfBankSize 2 --vrfRamType p0rw --vfuInstantiateParameter minimal"

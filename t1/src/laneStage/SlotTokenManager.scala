@@ -124,6 +124,9 @@ class SlotTokenManager(parameter: LaneParameter) extends Module {
   val maskUnitLastReport: UInt = IO(Input(UInt(parameter.chaining1HBits.W)))
 
   @public
+  val laneRequestFire: ValidIO[UInt] = IO(Flipped(Valid(UInt(parameter.instructionIndexBits.W))))
+
+  @public
   val laneIndex: UInt = IO(Input(UInt(parameter.laneNumberBits.W)))
 
   @public
@@ -170,6 +173,22 @@ class SlotTokenManager(parameter: LaneParameter) extends Module {
     }
     VecInit(tokenData.map(_ =/= 0.U)).asUInt
   }
+
+  // Latch maskUnitLastReport/lsuLastReport per instruction index so that if LSU
+  // retires early (e.g., all-zero-mask indexed load/store) before a lane finishes
+  // enqueuing subsequent groups (VL > DLEN/SEW), later Stage0 enqueues for the
+  // same instruction do not re-arm feedbackToken with no future clear pulse.
+  val maskUnitLastSeen: Vec[Bool] = RegInit(VecInit(Seq.fill(parameter.chaining1HBits)(false.B)))
+  val laneReqOH:        UInt      =
+    maskAnd(laneRequestFire.valid, indexToOH(laneRequestFire.bits, parameter.chainingSize)).asUInt
+  maskUnitLastSeen.zipWithIndex.foreach { case (seen, i) =>
+    when(maskUnitLastReport(i)) {
+      seen := true.B
+    }.elsewhen(laneReqOH(i)) {
+      seen := false.B
+    }
+  }
+  val feedbackClear: UInt = maskUnitLastReport | maskUnitLastSeen.asUInt
 
   val instructionInSlot: UInt = enqReports.zipWithIndex.map { case (enqReport, slotIndex) =>
     val writeToken: Seq[UInt] = Seq.tabulate(parameter.chaining1HBits)(_ => RegInit(0.U(tokenWith.W)))
@@ -274,7 +293,7 @@ class SlotTokenManager(parameter: LaneParameter) extends Module {
       val pendingSlotWrite = tokenUpdate(writeToken, slot0WriteEnq, writeDoDeq)
       val pendingResponse  = tokenUpdate(responseToken, responseDoEnq, responseDoDeq)
       // todo: Precise feedback
-      val pendingFeedback  = feedbackUpdate(feedbackToken, responseDoEnq, feedbackDoDeq, maskUnitLastReport)
+      val pendingFeedback  = feedbackUpdate(feedbackToken, responseDoEnq, feedbackDoDeq, feedbackClear)
       pendingSlotWrite | pendingResponse | pendingFeedback | pendingMaskPipe
     } else {
       val pendingSlotWrite = tokenUpdate(writeToken, writeDoEnq, writeDoDeq)

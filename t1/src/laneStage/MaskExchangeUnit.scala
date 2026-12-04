@@ -948,13 +948,15 @@ class MaskExchangeUnit(parameter: LaneParameter) extends Module {
   val gatherWriteData:    Bits = secondMessageReg.source2 >> (secondReqReg.bits.pipeForSecondPipe.get.readOffset ## 0.U(
     3.W
   )) << (secondReqReg.bits.pipeForSecondPipe.get.writeOffset ## 0.U(3.W))
-  val gatherWriteMask = (writeMask << secondReqReg.bits.pipeForSecondPipe.get.writeOffset).asUInt
+  val secondWriteMask:    UInt =
+    secondMessageReg.sew1H(2) ## secondMessageReg.sew1H(2) ## !secondMessageReg.sew1H(0) ## true.B
+  val gatherWriteMask = (secondWriteMask << secondReqReg.bits.pipeForSecondPipe.get.writeOffset).asUInt
 
   freeWriteArbiter.io.in(2).valid                 := secondReqReg.valid && secondPipeSameLane
   freeWriteArbiter.io.in(2).bits.data             := gatherWriteData
   freeWriteArbiter.io.in(2).bits.mask             := gatherWriteMask
   freeWriteArbiter.io.in(2).bits.groupCounter     := secondReqReg.bits.pipeForSecondPipe.get.writeCounter
-  freeWriteArbiter.io.in(2).bits.instructionIndex := maskPipeReqReg.instructionIndex
+  freeWriteArbiter.io.in(2).bits.instructionIndex := secondReqReg.bits.instructionIndex
 
   freeCrossDataUsedBySecondPipe := secondReqReg.valid && !secondPipeSameLane
   when(secondReqReg.valid && !secondPipeSameLane) {

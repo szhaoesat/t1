@@ -615,6 +615,7 @@ class LSU(param: LSUParameter) extends Module {
   simpleDataQueue.deq.ready     := simpleAccessPorts.w.ready
 
   otherUnit.offsetReadResult <> offsetReadResult
+  otherUnit.offsetReadIndex  := offsetReadIndex
 
   // gather last signal from all MSHR to notify LSU
   lastReport                 :=

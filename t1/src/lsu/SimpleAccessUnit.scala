@@ -166,6 +166,10 @@ class SimpleAccessUnit(param: MSHRParam) extends Module with LSUPublic {
     Vec(param.laneNumber, Flipped(Decoupled(UInt(param.datapathWidth.W))))
   )
 
+  /** instruction index accompanying each lane offset beat. */
+  @public
+  val offsetReadIndex: Vec[UInt] = IO(Input(Vec(param.laneNumber, UInt(param.instructionIndexBits.W))))
+
   /** mask from [[V]] see [[LSU.maskInput]]
     */
   @public
@@ -208,21 +212,25 @@ class SimpleAccessUnit(param: MSHRParam) extends Module with LSUPublic {
   @public
   val offsetRelease: Vec[Bool] = IO(Output(Vec(param.laneNumber, Bool())))
 
-  val requestOffset:  Bool               = Wire(Bool())
-  val stateIdle:      Bool               = Wire(Bool())
-  val waitQueueDeq:   Vec[Bool]          = Wire(Vec(param.laneNumber, Bool()))
-  val offsetQueueVec: Seq[QueueIO[UInt]] = offsetReadResult.zipWithIndex.map { case (req, index) =>
+  val requestOffset:    Bool               = Wire(Bool())
+  val stateIdle:        Bool               = Wire(Bool())
+  val acceptOffsetMask: Vec[Bool]          = Wire(Vec(param.laneNumber, Bool()))
+  val waitQueueDeq:     Vec[Bool]          = Wire(Vec(param.laneNumber, Bool()))
+  val offsetQueueVec:   Seq[QueueIO[UInt]] = offsetReadResult.zipWithIndex.map { case (req, index) =>
     val queue:   QueueIO[UInt] = Queue.io(chiselTypeOf(req.bits), param.maskRequestQueueSize)
     val deqLock: Bool          = RegInit(false.B)
     waitQueueDeq(index)  := deqLock
     when(lsuRequest.valid || requestOffset || queue.deq.fire) {
-      deqLock := queue.deq.fire
+      deqLock := queue.deq.fire && !stateIdle && !lsuRequest.valid
     }
     offsetRelease(index) := queue.deq.fire
-    queue.enq.valid      := req.valid && !stateIdle
+    queue.enq.valid      := req.valid && acceptOffsetMask(index)
     queue.enq.bits       := req.bits
     queue.deq.ready      := !deqLock || stateIdle
-    req.ready            := queue.enq.ready && !stateIdle
+    // Drain trailing or unmatched lane offset beats when SimpleAccessUnit is idle
+    // (e.g., all-masked or partially-masked indexed load/store that retired early)
+    // or serving a different instruction, so lanes never deadlock on offset backpressure.
+    req.ready            := Mux(acceptOffsetMask(index), queue.enq.ready, true.B)
     queue
   }
 
@@ -258,6 +266,10 @@ class SimpleAccessUnit(param: MSHRParam) extends Module with LSUPublic {
 
   /** indicate the current instruction is an indexed load/store(unordered/ordered). */
   val isIndexedLoadStore: Bool = lsuRequestReg.instructionInformation.mop(0)
+
+  acceptOffsetMask.zipWithIndex.foreach { case (accept, index) =>
+    accept := !stateIdle && isIndexedLoadStore && (offsetReadIndex(index) === lsuRequestReg.instructionIndex)
+  }
 
   /** indicate the current request from Scheduler is a segment load store. This is used to calculate the next cycle of
     * EEW.
@@ -363,8 +375,8 @@ class SimpleAccessUnit(param: MSHRParam) extends Module with LSUPublic {
   indexedInstructionOffsets.zipWithIndex.foreach { case (offset, index) =>
     // offsetReadResult(index).valid: new offset came
     // (offset.valid && !usedIndexedInstructionOffsets(index)): old unused offset
-    offset.valid := offsetQueueVec(index).deq.fire ||
-      (offset.valid && !usedIndexedInstructionOffsets(index) && !status.last)
+    offset.valid := (offsetQueueVec(index).deq.fire && !stateIdle) ||
+      (offset.valid && !usedIndexedInstructionOffsets(index) && !status.last && !lsuRequest.valid)
     // select from new and old.
     offset.bits  := Mux(offsetQueueVec(index).deq.fire, offsetQueueVec(index).deq.bits, offset.bits)
   }
@@ -996,7 +1008,7 @@ class SimpleAccessUnit(param: MSHRParam) extends Module with LSUPublic {
 
   /** the current state is idle. */
   stateIdle                := state === idle
-  status.idle              := stateIdle
+  status.idle              := stateIdle && !VecInit(offsetQueueVec.map(_.deq.valid)).asUInt.orR
   status.last              := (!RegNext(stateIdle) && stateIdle) || invalidInstructionNext || allElementsMasked
   status.changeMaskGroup   := updateOffsetGroupEnable
   // which lane to access
