@@ -1314,10 +1314,10 @@ class T1(val parameter: T1Parameter)
     }).asUInt & slotCommit.asUInt).orR
     retire                   := slotCommit.asUInt.orR
     io.retire.rd.bits.rdData := Mux(commitIsPop, finalPopCountResult, maskUnit.io.writeRDData)
-    // TODO: csr retire.
+    val laneFflags: UInt = VecInit(laneVec.map(_.fflagsReport)).reduce(_ | _)
     io.retire.csr.bits.vxsat := (slotCommit.asUInt & VecInit(slots.map(_.vxsat)).asUInt).orR
-    io.retire.csr.bits.fflag := DontCare
-    io.retire.csr.valid      := false.B
+    io.retire.csr.bits.fflag := laneFflags
+    io.retire.csr.valid      := laneFflags.orR
     io.retire.mem.valid      := (slotCommit.asUInt & VecInit(slots.map(_.record.isLoadStore)).asUInt).orR
     lastSlotCommit           := slotCommit.last
     // Dense completion for the CV-X-IF host, including ordinary lane slots.

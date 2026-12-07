@@ -30,6 +30,7 @@ class Distributor[T <: SlotRequestToVFU, B <: VFUResponseToSlot](enqueue: T, deq
   val sendRequestValid: Bool                       = RegInit(false.B)
   val ffoSuccess:       UInt                       = RegInit(0.U(dequeue.ffoSuccess.getWidth.W))
   val vxsatResult = RegInit(false.B)
+  val exceptionFlagsResult: UInt = RegInit(0.U(5.W))
   val responseData: UInt = RegInit(0.U(enqueue.src.head.getWidth.W))
 
   val executeSize:    Int = enqueue.src.head.getWidth / 8
@@ -173,14 +174,19 @@ class Distributor[T <: SlotRequestToVFU, B <: VFUResponseToSlot](enqueue: T, deq
   when(responseFromVfu.fire || requestFromSlot.fire) {
     vxsatResult := updateVxsat && !requestFromSlot.fire
   }
+  val updateExceptionFlags = responseFromVfu.bits.exceptionFlags | exceptionFlagsResult
+  when(responseFromVfu.fire || requestFromSlot.fire) {
+    exceptionFlagsResult := Mux(requestFromSlot.fire, 0.U, updateExceptionFlags)
+  }
 
   requestFromSlot.ready := !requestReg.valid || isLastResponse
 
-  responseWire.valid           := isLastResponse && requestReg.valid
-  responseWire.bits.data       := resultUpdate
-  responseWire.bits.ffoSuccess := updateFFO
-  responseWire.bits.tag        := requestReg.bits.tag
-  responseWire.bits.vxsat      := updateVxsat
+  responseWire.valid               := isLastResponse && requestReg.valid
+  responseWire.bits.data           := resultUpdate
+  responseWire.bits.ffoSuccess     := updateFFO
+  responseWire.bits.tag            := requestReg.bits.tag
+  responseWire.bits.vxsat          := updateVxsat
+  responseWire.bits.exceptionFlags := updateExceptionFlags
 
   val pipeResponse: ValidIO[VFUResponseToSlot] = RegNext(responseWire, 0.U.asTypeOf(responseToSlot))
   responseToSlot <> pipeResponse

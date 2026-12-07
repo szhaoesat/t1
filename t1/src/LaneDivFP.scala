@@ -304,7 +304,7 @@ class SRTFPWrapper(expWidth: Int, sigWidth: Int) extends Module {
   val sqrtMuxIn     = Wire(new IterMuxIO(expWidth, sigWidth, fpWidth, ohWidth, iterWidth))
   val divMuxIn      = Wire(new IterMuxIO(expWidth, sigWidth, fpWidth, ohWidth, iterWidth))
   val divSqrtMuxOut = Wire(new IterMuxIO(expWidth, sigWidth, fpWidth, ohWidth, iterWidth))
-  divSqrtMuxOut := Mux(opSqrtReg || (input.bits.opSqrt && input.fire), sqrtMuxIn, divMuxIn)
+  divSqrtMuxOut := Mux(Mux(input.fire, input.bits.opSqrt, opSqrtReg), sqrtMuxIn, divMuxIn)
 
   val divValid  = input.valid && !bypassInteger && !bypassFloat && !opSqrt
   val sqrtValid = input.valid && input.bits.opSqrt && normalCaseSqrt
@@ -332,7 +332,7 @@ class SRTFPWrapper(expWidth: Int, sigWidth: Int) extends Module {
   divIter.input.bits.partialSum   := partialSum
   divIter.input.bits.partialCarry := partialCarry
   divIter.input.bits.divider      := divDivisor
-  divIter.input.bits.counter      := Mux(opFloatReg || (opFloat && input.fire), 8.U, counter)
+  divIter.input.bits.counter      := Mux(Mux(input.fire, opFloat, opFloatReg), 8.U, counter)
 
   sqrtIter.respOTF.quotient         := otf(0)
   sqrtIter.respOTF.quotientMinusOne := otf(1)
@@ -463,5 +463,5 @@ class SRTFPWrapper(expWidth: Int, sigWidth: Int) extends Module {
   output.bits.quotient       := intQuotient
   output.bits.reminder       := intRemainder
   output.bits.result         := Mux(opFloatReg, roundResult(0), intResult)
-  output.bits.exceptionFlags := roundResult(1)
+  output.bits.exceptionFlags := Mux(opFloatReg, roundResult(1), 0.U)
 }

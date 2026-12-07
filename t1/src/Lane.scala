@@ -325,6 +325,8 @@ class Lane(val parameter: LaneParameter) extends Module with SerializableModule[
   @public
   val vxsatReport:         UInt = IO(Output(UInt(parameter.chaining1HBits.W)))
   @public
+  val fflagsReport:        UInt = IO(Output(UInt(5.W)))
+  @public
   val popCount:            UInt = IO(Output(UInt(parameter.vlMaxBits.W)))
 
   /** V0 update in the lane should also update [[T1.v0]] */
@@ -655,7 +657,8 @@ class Lane(val parameter: LaneParameter) extends Module with SerializableModule[
   val instructionValidNext: UInt = RegNext(instructionValid, 0.U)
 
   val vxsatResult: UInt = RegInit(0.U(parameter.chaining1HBits.W))
-  vxsatReport := vxsatResult
+  vxsatReport  := vxsatResult
+  fflagsReport := VecInit(responseVec.map(r => Mux(r.valid, r.bits.exceptionFlags, 0.U(5.W)))).reduce(_ | _)
 
   // Overflow occurs
   val vxsatEnq: Vec[UInt] = Wire(Vec(parameter.chainingSize, UInt(parameter.chaining1HBits.W)))
