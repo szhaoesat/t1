@@ -521,15 +521,15 @@ class MaskUnit(val parameter: T1Parameter)
       Seq(4, 2, 1).map { sewSize =>
         val eSize        = sewSize * parameter.laneScale
         val eSizeLog     = log2Ceil(eSize)
-        val misAlign     = if (eSizeLog > 0) changeUIntSize(lastGroupRemaining, eSizeLog).orR else false.B
-        // How many datapaths will there be?
-        val datapathSize = (lastGroupRemaining >> eSizeLog).asUInt +& misAlign
+        // lastGroupRemaining is 0-based (lastElementIndex mod rowWidth), so
+        // lastDatapath is the 0-based inclusive index of the last occupied datapath.
+        val lastDatapath  = (lastGroupRemaining >> eSizeLog).asUInt
 
         val laneNumLog    = log2Ceil(parameter.laneNumber)
-        // More than one group
-        val allNeed       = (datapathSize >> laneNumLog).asUInt.orR
-        val lastLaneIndex = changeUIntSize(datapathSize, laneNumLog)
-        val dataNeed: UInt = (~scanLeftOr(UIntToOH(lastLaneIndex))).asUInt | Fill(parameter.laneNumber, allNeed)
+        // More than one lane-group => all lanes participate.
+        val allNeed       = (lastDatapath >> laneNumLog).asUInt.orR
+        val lastLaneIndex = changeUIntSize(lastDatapath, laneNumLog)
+        val dataNeed: UInt = scanRightOr(UIntToOH(lastLaneIndex)) | Fill(parameter.laneNumber, allNeed)
         dataNeed
       }
     )
