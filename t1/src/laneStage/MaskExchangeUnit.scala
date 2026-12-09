@@ -981,8 +981,9 @@ class MaskExchangeUnit(parameter: LaneParameter) extends Module {
   val writeEEW: UInt =
     Mux(reduceIsPopCount, 2.U, OHToUInt(maskPipeMessageReg.sew1H) + maskPipeReqReg.decodeResult(Decoder.widenReduce))
 
-  reduceVRFRequest.bits          := DontCare
-  reduceVRFRequest.bits.src.head := reduceResult
+  reduceVRFRequest.bits             := DontCare
+  reduceVRFRequest.bits.executeMask := Fill(parameter.datapathWidth / 8, true.B)
+  reduceVRFRequest.bits.src.head    := reduceResult
   reduceVRFRequest.bits.src(1)   := source2Select
   reduceVRFRequest.bits.src.last := -1.S(parameter.datapathWidth.W).asUInt
   reduceVRFRequest.bits.opcode   := Mux(reduceIsPopCount, 0.U, maskPipeReqReg.decodeResult(Decoder.uop))

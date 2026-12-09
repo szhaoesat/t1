@@ -58,16 +58,19 @@ object T1 extends SerializableModuleElaborator {
         chainingSize,
         vrfBankSize,
         vrfRamType,
-        VFUInstantiateParameter.withEfma(
-          extensions.contains("rv_xefma"),
-          VFUInstantiateParameter.parse(
-            vLen = vLen,
-            dLen = dLen,
-            preset = vfuInstantiateParameter,
-            fp = fp,
-            zvbb = zvbb,
-            chainingSize = chainingSize,
-            laneScale = laneScale
+        VFUInstantiateParameter.withMxDot(
+          extensions.contains("rv_xmxdot"),
+          VFUInstantiateParameter.withEfma(
+            extensions.contains("rv_xefma"),
+            VFUInstantiateParameter.parse(
+              vLen = vLen,
+              dLen = dLen,
+              preset = vfuInstantiateParameter,
+              fp = fp,
+              zvbb = zvbb,
+              chainingSize = chainingSize,
+              laneScale = laneScale
+            )
           )
         ),
         matrixAluRowSize,

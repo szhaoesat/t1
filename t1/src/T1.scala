@@ -179,7 +179,10 @@ case class T1Parameter(
           case "rv_v"                                                   => true
           case s"rv_xsfmm${tew}t" if Seq(16, 32, 64, 128).contains(tew) => useXsfmm
           case "rv_zvbb"                                                => if (zvbbEnable) true else false
+          case "rv_zvfbfmin"                                            => zvfbfminEnable
+          case "rv_zvfbfwma"                                            => zvfbfwmaEnable
           case "rv_xefma"                                               => efmaEnable
+          case "rv_xmxdot"                                              => mxdotEnable
           case _                                                        => false
         }
       }
@@ -192,9 +195,9 @@ case class T1Parameter(
 
   require(
     extensions.forall(
-      (Seq("zve32x", "zve32f", "zvbb") ++
+      (Seq("zve32x", "zve32f", "zvbb", "zvfhmin", "zvfbfmin", "zvfbfwma") ++
         Seq(128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536).map(vlen => s"zvl${vlen}b") ++
-        Seq(16, 32, 64, 128).map(tew => s"rv_xsfmm${tew}t") ++ Seq("rv_xefma")).contains
+        Seq(16, 32, 64, 128).map(tew => s"rv_xsfmm${tew}t") ++ Seq("rv_xefma", "rv_xmxdot")).contains
     ),
     "unsupported extension."
   )
@@ -216,6 +219,17 @@ case class T1Parameter(
 
   /** support of zvbb */
   lazy val zvbbEnable: Boolean = extensions.contains("zvbb")
+
+  /** support of zvfhmin / zvfbfmin / zvfbfwma */
+  lazy val zvfhminEnable:  Boolean = extensions.contains("zvfhmin")
+  lazy val zvfbfminEnable: Boolean = extensions.contains("zvfbfmin")
+  lazy val zvfbfwmaEnable: Boolean = extensions.contains("zvfbfwma")
+  /** support of rv_xmxdot (SEW=32 packed multi-precision block-scaled dot product) */
+  lazy val mxdotEnable:    Boolean = extensions.contains("rv_xmxdot")
+  require(
+    !(zvfhminEnable || zvfbfminEnable || zvfbfwmaEnable) || fpuEnable,
+    "zvfhmin/zvfbfmin/zvfbfwma require fpuEnable (zve32f)."
+  )
 
   /** datapath width of each lane should be aligned to xLen T1 only support 32 for now.
     */
@@ -308,7 +322,7 @@ case class T1Parameter(
     0
   }
 
-  val decoderParam: DecoderParam = DecoderParam(fpuEnable, zvbbEnable, useXsfmm, allInstructions, efmaEnable)
+  val decoderParam: DecoderParam = DecoderParam(fpuEnable, zvbbEnable, useXsfmm, allInstructions, efmaEnable, mxdotEnable)
 
   val chaining1HBits: Int = 2 << log2Ceil(chainingSize)
 
@@ -775,14 +789,29 @@ class T1(val parameter: T1Parameter)
   val noOffsetReadLoadStore: Bool = (isLoadStoreType && (!requestRegDequeue.bits.instruction(26))) || isZvma
 
   val vSew1H:        UInt = UIntToOH(T1Issue.vsew(requestReg.bits.issue))
+  // Idempotent SEW=16 .vf NaN-box check: if upper 16 bits of rs1Data are not all-1s,
+  // substitute canonical 16-bit qNaN (0x7FC0 for vfwmaccbf16.vf funct6=0x3B, else 0x7E00 for FP16).
+  val rs1DataForExtend: UInt = if (parameter.fpuEnable) {
+    val isFp16ScalarOp: Bool = decodeResult(Decoder.float) && !decodeResult(Decoder.vtype) && vSew1H(1)
+    val isBf16ScalarOp: Bool = requestRegDequeue.bits.instruction(31, 26) === "b111011".U
+    val nanBoxValid:    Bool = requestRegDequeue.bits.rs1Data(31, 16).andR
+    val canonicalNaN16: UInt = Mux(isBf16ScalarOp, "h7FC0".U(16.W), "h7E00".U(16.W))
+    Mux(
+      isFp16ScalarOp && !nanBoxValid,
+      Fill(16, true.B) ## canonicalNaN16,
+      requestRegDequeue.bits.rs1Data
+    )
+  } else {
+    requestRegDequeue.bits.rs1Data
+  }
   val source1Extend: UInt = Mux1H(
     vSew1H(2, 0),
     Seq(
-      Fill(parameter.datapathWidth - 8, requestRegDequeue.bits.rs1Data(7) && !decodeResult(Decoder.unsigned0))
-        ## requestRegDequeue.bits.rs1Data(7, 0),
-      Fill(parameter.datapathWidth - 16, requestRegDequeue.bits.rs1Data(15) && !decodeResult(Decoder.unsigned0))
-        ## requestRegDequeue.bits.rs1Data(15, 0),
-      requestRegDequeue.bits.rs1Data(31, 0)
+      Fill(parameter.datapathWidth - 8, rs1DataForExtend(7) && !decodeResult(Decoder.unsigned0))
+        ## rs1DataForExtend(7, 0),
+      Fill(parameter.datapathWidth - 16, rs1DataForExtend(15) && !decodeResult(Decoder.unsigned0))
+        ## rs1DataForExtend(15, 0),
+      rs1DataForExtend(31, 0)
     )
   )
 
@@ -1388,6 +1417,8 @@ class T1(val parameter: T1Parameter)
       "vfwnmsac.vf", "vfwnmsac.vv", "vfwredosum.vs", "vfwredusum.vs",
       "vfwsub.vf", "vfwsub.vv", "vfwsub.wf", "vfwsub.wv",
       // format: on
+    ).filterNot(n =>
+      parameter.zvfhminEnable && Seq("vfwcvt.f.f.v", "vfncvt.f.f.w", "vfwmacc.vv", "vfwmacc.vf").contains(n)
     )
     val zve64x = Seq(
       // format: off

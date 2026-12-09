@@ -59,7 +59,7 @@ class FloatAdder(val parameter: FloatAdderParameter)
   addRecFN.io.a              := recFNFromFN(expWidth, sigWidth, io.a)
   addRecFN.io.b              := recFNFromFN(expWidth, sigWidth, io.b)
   addRecFN.io.roundingMode   := io.roundingMode
-  addRecFN.io.detectTininess := false.B
+  addRecFN.io.detectTininess := consts.tininess_afterRounding.asBool
 
   io.out            := Pipe(true.B, fNFromRecFN(8, 24, addRecFN.io.out), parameter.latency).bits
   io.exceptionFlags := Pipe(true.B, addRecFN.io.exceptionFlags, parameter.latency).bits

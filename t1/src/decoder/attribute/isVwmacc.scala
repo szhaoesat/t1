@@ -17,6 +17,10 @@ object isVwmacc {
 
   def y(t1DecodePattern: T1DecodePattern): Boolean = {
     val allMatched = Seq(
+      "vfwmacc.vf",
+      "vfwmacc.vv",
+      "vfwmaccbf16.vf",
+      "vfwmaccbf16.vv",
       "vwmacc.vv",
       "vwmacc.vx",
       "vwmaccsu.vv",

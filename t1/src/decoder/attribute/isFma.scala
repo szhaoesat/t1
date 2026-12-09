@@ -41,7 +41,11 @@ object isFma {
       "vfredusum.vs",
       "vfrsub.vf",
       "vfsub.vf",
-      "vfsub.vv"
+      "vfsub.vv",
+      "vfwmacc.vf",
+      "vfwmacc.vv",
+      "vfwmaccbf16.vf",
+      "vfwmaccbf16.vv"
     )
     allMatched.contains(t1DecodePattern.instruction.name)
   }

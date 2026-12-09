@@ -44,6 +44,12 @@ object MaskPipeOpcode {
 
   def t0(t1DecodePattern: T1DecodePattern): Boolean = {
     val isCrossWrite = Seq(
+      "vfwcvt.f.f.v",
+      "vfwcvtbf16.f.f.v",
+      "vfwmacc.vf",
+      "vfwmacc.vv",
+      "vfwmaccbf16.vf",
+      "vfwmaccbf16.vv",
       "vwadd.vv",
       "vwadd.vx",
       "vwadd.wv",

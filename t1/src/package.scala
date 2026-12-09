@@ -501,7 +501,7 @@ package object rtl {
       inputDecode(Decoder.divider),
       inputDecode(Decoder.other)
     ) ++ Option.when(parameter.fpuEnable)(inputDecode(Decoder.float)) ++
-      Seq(inputDecode(Decoder.efma))
+      Seq(inputDecode(Decoder.efma), inputDecode(Decoder.mxdot))
     VecInit(executeList).asUInt
   }
 

@@ -17,6 +17,12 @@ object isCrosswrite {
 
   def y(t1DecodePattern: T1DecodePattern): Boolean = {
     val allMatched = Seq(
+      "vfwcvt.f.f.v",
+      "vfwcvtbf16.f.f.v",
+      "vfwmacc.vf",
+      "vfwmacc.vv",
+      "vfwmaccbf16.vf",
+      "vfwmaccbf16.vv",
       "vwadd.vv",
       "vwadd.vx",
       "vwadd.wv",
@@ -71,7 +77,6 @@ object isCrosswrite {
       "vfirst.m",
       "vfmv.f.s",
       "vfmv.s.f",
-      "vfncvt.f.f.w",
       "vfncvt.f.x.w",
       "vfncvt.f.xu.w",
       "vfncvt.rod.f.f.w",
@@ -82,7 +87,6 @@ object isCrosswrite {
       "vfrec7.v",
       "vfrsqrt7.v",
       "vfsqrt.v",
-      "vfwcvt.f.f.v",
       "vfwcvt.f.x.v",
       "vfwcvt.f.xu.v",
       "vfwcvt.rtz.x.f.v",

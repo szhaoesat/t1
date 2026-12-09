@@ -17,6 +17,8 @@ object isNarrow {
 
   def y(t1DecodePattern: T1DecodePattern): Boolean = {
     val allMatched = Seq(
+      "vfncvt.f.f.w",
+      "vfncvtbf16.f.f.w",
       "vnclip.wi",
       "vnclip.wv",
       "vnclip.wx",

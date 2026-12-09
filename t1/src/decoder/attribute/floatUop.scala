@@ -17,9 +17,11 @@ object FUT7        extends FloatUopType
 object FUT8        extends FloatUopType
 object FUT9        extends FloatUopType
 object FUT10       extends FloatUopType
+object FUT11       extends FloatUopType
 object FUT12       extends FloatUopType
 object FUT13       extends FloatUopType
 object FUT14       extends FloatUopType
+object FUT15       extends FloatUopType
 
 object FloatUop {
   def apply(t1DecodePattern: T1DecodePattern) = {
@@ -35,9 +37,11 @@ object FloatUop {
       t8 _  -> FUT8,
       t9 _  -> FUT9,
       t10 _ -> FUT10,
+      t11 _ -> FUT11,
       t12 _ -> FUT12,
       t13 _ -> FUT13,
-      t14 _ -> FUT14
+      t14 _ -> FUT14,
+      t15 _ -> FUT15
     ).collectFirst {
       case (fn, tpe) if fn(t1DecodePattern) => tpe
     }.getOrElse(UopDC)
@@ -54,9 +58,11 @@ object FloatUop {
         || t8(t1DecodePattern)
         || t9(t1DecodePattern)
         || t10(t1DecodePattern)
+        || t11(t1DecodePattern)
         || t12(t1DecodePattern)
         || t13(t1DecodePattern)
-        || t14(t1DecodePattern))
+        || t14(t1DecodePattern)
+        || t15(t1DecodePattern))
     )
     allMatched.contains(t1DecodePattern.instruction)
   }
@@ -106,6 +112,7 @@ object FloatUop {
     val allMatched: Seq[String] = Seq(
       "vfmsub.vf",
       "vfmsub.vv",
+      "vfwcvt.f.f.v",
       "vmfge.vf"
     )
     allMatched.contains(t1DecodePattern.instruction.name)
@@ -154,11 +161,20 @@ object FloatUop {
     )
     allMatched.contains(t1DecodePattern.instruction.name)
   }
+  def t11(t1DecodePattern: T1DecodePattern): Boolean = {
+    val allMatched: Seq[String] = Seq(
+      "vfwcvtbf16.f.f.v"
+    )
+    allMatched.contains(t1DecodePattern.instruction.name)
+  }
   def t12(t1DecodePattern: T1DecodePattern): Boolean = {
     val allMatched: Seq[String] = Seq(
       "vfmax.vf",
       "vfmax.vv",
-      "vfredmax.vs"
+      "vfncvt.f.f.w",
+      "vfredmax.vs",
+      "vfwmacc.vf",
+      "vfwmacc.vv"
     )
     allMatched.contains(t1DecodePattern.instruction.name)
   }
@@ -171,7 +187,15 @@ object FloatUop {
   }
   def t14(t1DecodePattern: T1DecodePattern): Boolean = {
     val allMatched: Seq[String] = Seq(
-      "vfcvt.rtz.x.f.v"
+      "vfcvt.rtz.x.f.v",
+      "vfwmaccbf16.vf",
+      "vfwmaccbf16.vv"
+    )
+    allMatched.contains(t1DecodePattern.instruction.name)
+  }
+  def t15(t1DecodePattern: T1DecodePattern): Boolean = {
+    val allMatched: Seq[String] = Seq(
+      "vfncvtbf16.f.f.w"
     )
     allMatched.contains(t1DecodePattern.instruction.name)
   }

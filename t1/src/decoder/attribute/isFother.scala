@@ -24,6 +24,8 @@ object isFother {
       "vfcvt.rtz.xu.f.v",
       "vfcvt.x.f.v",
       "vfcvt.xu.f.v",
+      "vfncvt.f.f.w",
+      "vfncvtbf16.f.f.w",
       "vfrec7.v",
       "vfrsqrt7.v",
       "vfsgnj.vf",
@@ -31,7 +33,9 @@ object isFother {
       "vfsgnjn.vf",
       "vfsgnjn.vv",
       "vfsgnjx.vf",
-      "vfsgnjx.vv"
+      "vfsgnjx.vv",
+      "vfwcvt.f.f.v",
+      "vfwcvtbf16.f.f.v"
     )
     allMatched.contains(t1DecodePattern.instruction.name)
   }

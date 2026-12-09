@@ -1,0 +1,5 @@
+# Wukong multiprec fork: SEW=32 packed multi-precision block-scaled dot-product
+# (MXFP8 E4M3/E5M2 4-way, MXFP4 E2M1 8-way, BF16/FP16 2-way) with E8M0 scales
+# and format/mode control in CSR_EFMA_SCALE (0x7D5), accumulating into FP32 vd.
+# Encoding: OPIVV (funct3=000), funct6=0x3E, standard RVV vm masking (bit 25).
+vmxdot.vv    31..26=0x3E vm vs2 vs1 14..12=0x0 vd 6..0=0x57

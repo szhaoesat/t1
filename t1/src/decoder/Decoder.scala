@@ -19,7 +19,8 @@ case class DecoderParam(
   zvbbEnable: Boolean,
   useXsfmm: Boolean,
   allInstructions: Seq[Instruction],
-  efmaEnable: Boolean)
+  efmaEnable: Boolean,
+  mxdotEnable: Boolean = false)
     extends SerializableModuleParameter
 
 trait T1DecodeFiled[D <: Data] extends DecodeField[T1DecodePattern, D] with FieldName
@@ -240,6 +241,10 @@ object Decoder {
     override def getTriState(pattern: T1DecodePattern): TriState = pattern.isEfma.value
   }
 
+  object mxdot extends BoolField {
+    override def getTriState(pattern: T1DecodePattern): TriState = pattern.isMxdot.value
+  }
+
   object topUop extends T1TopUopField {
     override def genTable(pattern: T1DecodePattern): BitPat = pattern.topUop.value match {
       case _: TopT0.type  => BitPat("b00000")
@@ -309,9 +314,11 @@ object Decoder {
           case _: FUT0.type  => BitPat("b0000")
           case _: FUT1.type  => BitPat("b0001")
           case _: FUT10.type => BitPat("b1010")
+          case _: FUT11.type => BitPat("b1011")
           case _: FUT12.type => BitPat("b1100")
           case _: FUT13.type => BitPat("b1101")
           case _: FUT14.type => BitPat("b1110")
+          case _: FUT15.type => BitPat("b1111")
           case _: FUT2.type  => BitPat("b0010")
           case _: FUT3.type  => BitPat("b0011")
           case _: FUT4.type  => BitPat("b0100")
@@ -477,8 +484,9 @@ object Decoder {
     maskPipeUop,
     writeCount,
     specialSlot,
-    // EFMA fork: kept unconditional so the execute-unit tag decode stays stable
-    efma
+    // EFMA/MxDot fork: kept unconditional so the execute-unit tag decode stays stable
+    efma,
+    mxdot
   ) ++ {
     if (param.fpuEnable)
       Seq(

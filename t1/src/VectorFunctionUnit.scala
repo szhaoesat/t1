@@ -143,6 +143,19 @@ object VFUInstantiateParameter {
         )
       )
 
+  /** Multiprec fork: attach one LaneMxDot per slot when the `rv_xmxdot` extension is on. */
+  def withMxDot(enabled: Boolean, p: VFUInstantiateParameter): VFUInstantiateParameter =
+    if (!enabled) p
+    else
+      p.copy(mxdotModuleParameters =
+        Seq(
+          (
+            SerializableModuleGenerator(classOf[LaneMxDotVFU], LaneMxDotParam(32, 5)),
+            Seq.tabulate(p.slotCount) { i => i }
+          )
+        )
+      )
+
   // instantiate each module and connect to all scoreboards
   def minimalFP(vLen: Int, dLen: Int, requestSourceSize: Int, laneScale: Int) = VFUInstantiateParameter(
     slotCount = requestSourceSize,
@@ -624,7 +637,8 @@ case class VFUInstantiateParameter(
   otherModuleParameters:   Seq[(SerializableModuleGenerator[OtherUnit, OtherUnitParam], Seq[Int])],
   floatModuleParameters:   Seq[(SerializableModuleGenerator[LaneFloat, LaneFloatParam], Seq[Int])],
   zvbbModuleParameters: Seq[(SerializableModuleGenerator[LaneZvbbVFU, LaneZvbbParam], Seq[Int])],
-  efmaModuleParameters: Seq[(SerializableModuleGenerator[LaneEfmaVFU, LaneEfmaParam], Seq[Int])] = Seq()) {
+  efmaModuleParameters: Seq[(SerializableModuleGenerator[LaneEfmaVFU, LaneEfmaParam], Seq[Int])] = Seq(),
+  mxdotModuleParameters: Seq[(SerializableModuleGenerator[LaneMxDotVFU, LaneMxDotParam], Seq[Int])] = Seq()) {
   val genVec =
     logicModuleParameters ++
       aluModuleParameters ++
@@ -635,7 +649,8 @@ case class VFUInstantiateParameter(
       otherModuleParameters ++
       floatModuleParameters ++
       zvbbModuleParameters ++
-      efmaModuleParameters
+      efmaModuleParameters ++
+      mxdotModuleParameters
   genVec.foreach { case (_, connect) =>
     connect.foreach(connectIndex => require(connectIndex < slotCount))
   }
