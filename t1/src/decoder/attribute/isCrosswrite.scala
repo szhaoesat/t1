@@ -64,19 +64,14 @@ object isCrosswrite {
     allMatched.contains(t1DecodePattern.instruction)
   }
 
+  // Single-width FP ops (vfcvt.*, vfmv.f.s/vfmv.s.f, vfclass/vfsqrt/vfrec7/vfrsqrt7) are *not*
+  // don't-care: once vfwcvt.f.f.v / vfwcvtbf16.f.f.v (same VFUNARY0 funct6)
+  // became crossWrite=Y, leaving them DC let the decoder minimiser resolve
+  // crossWrite=1 for vfcvt.*, which then wrote half-element results.
   def dc(t1DecodePattern: T1DecodePattern): Boolean = {
     val allMatched = Seq(
       "vcpop.m",
-      "vfclass.v",
-      "vfcvt.f.x.v",
-      "vfcvt.f.xu.v",
-      "vfcvt.rtz.x.f.v",
-      "vfcvt.rtz.xu.f.v",
-      "vfcvt.x.f.v",
-      "vfcvt.xu.f.v",
       "vfirst.m",
-      "vfmv.f.s",
-      "vfmv.s.f",
       "vfncvt.f.x.w",
       "vfncvt.f.xu.w",
       "vfncvt.rod.f.f.w",
@@ -84,9 +79,6 @@ object isCrosswrite {
       "vfncvt.rtz.xu.f.w",
       "vfncvt.x.f.w",
       "vfncvt.xu.f.w",
-      "vfrec7.v",
-      "vfrsqrt7.v",
-      "vfsqrt.v",
       "vfwcvt.f.x.v",
       "vfwcvt.f.xu.v",
       "vfwcvt.rtz.x.f.v",

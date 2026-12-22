@@ -316,6 +316,12 @@ class LaneFloat(val parameter: LaneFloatParam) extends VFUModule with Serializab
     val isNarrowBf16Cvt = uop === "b1111".U
     val isIntToFpCvt    = uop === "b1000".U
 
+    // RecFNToIN reports {invalid, overflow, inexact}; RISC-V float->int
+    // conversions raise NV for both invalid and out-of-range inputs and NX
+    // otherwise (F spec, "Single-Precision Floating-Point Conversion").
+    val fnToIntExc   = fnToInt.io.intExceptionFlags
+    val fnToIntFlags = Cat(fnToIntExc(2) || fnToIntExc(1), 0.U(3.W), fnToIntExc(0))
+
     val convertResult = Wire(UInt(32.W))
     val convertFlags  = Wire(UInt(5.W))
     convertResult := Mux(
@@ -340,7 +346,7 @@ class LaneFloat(val parameter: LaneFloatParam) extends VFUModule with Serializab
         Mux(
           isNarrowFp16Cvt,
           fp16NarrowFlags,
-          Mux(isNarrowBf16Cvt, bf16NarrowFlags, fnToInt.io.intExceptionFlags)
+          Mux(isNarrowBf16Cvt, bf16NarrowFlags, fnToIntFlags)
         )
       )
     )
