@@ -518,7 +518,7 @@ class LaneExecutionBridge(parameter: LaneParameter, isLastSlot: Boolean, slotInd
     // never update `reduceResult`, so they are folded into the result with exactly this value.
     val newReduceInit: UInt = Mux(
       enqueue.fire && enqueue.bits.groupCounter === 0.U,
-      reduceIdentity(enqueue.bits.decodeResult, enqueue.bits.vSew1H, parameter.datapathWidth),
+      org.chipsalliance.t1.rtl.reduceIdentity(enqueue.bits.decodeResult, enqueue.bits.vSew1H, parameter.datapathWidth),
       0.U(parameter.datapathWidth.W)
     )
     when((dataResponse.valid && recordQueue.deq.bits.decodeResult(Decoder.red)) || updateMaskResult.get) {

@@ -890,7 +890,11 @@ class MaskUnit(val parameter: T1Parameter)
   compressUnit.io.in.bits.pipeData       := source1
   compressUnit.io.in.bits.groupCounter   := requestCounter
   compressUnit.io.in.bits.lastCompress   := lastGroup
-  compressUnit.io.in.bits.ffoInput       := VecInit(exeReqReg.map(_.bits.ffo)).asUInt
+  // Only lanes that delivered data for this group may contribute: exeReqReg.bits keeps the previous
+  // instruction's `ffo` for lanes that are not needed (beyond the last lane of vl), and vfirst.m then
+  // reported that stale lane (e.g. 32*k instead of -1).
+  compressUnit.io.in.bits.ffoInput       :=
+    VecInit(exeReqReg.map(r => Fill(parameter.laneScale, r.valid) & r.bits.ffo)).asUInt
   compressUnit.io.in.bits.validInput     := VecInit(exeReqReg.map(_.valid)).asUInt
   compressUnit.io.newInstruction         := instReq.valid
   compressUnit.io.ffoInstruction         := instReq.bits.decodeResult(Decoder.topUop)(2, 0) === BitPat("b11?")

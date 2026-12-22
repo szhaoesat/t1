@@ -690,7 +690,13 @@ class MaskExchangeUnit(parameter: LaneParameter) extends Module {
     ),
     1.U
   )
-  val lagerThanVL:      Bool = (source1Select >> parameter.vlMaxBits).asUInt.orR
+  // An offset/index >= VLMAX already selects only out-of-range sources (vslidedown -> 0, vslideup -> unchanged,
+  // vrgather.vx -> 0). Treat it like the >= 2^vlMaxBits case: the generic address path wrapped for offsets in
+  // [VLMAX, 2^vlMaxBits) and hung the mask pipe (e.g. vslidedown.vx e16,m1 with offset 1000).
+  val vlmaxLog2: UInt = (log2Ceil(parameter.vLen / 8).U(5.W) - OHToUInt(maskPipeMessageReg.sew1H(2, 0))) +
+    Cat(Fill(2, maskPipeMessageReg.vlmul(2)), maskPipeMessageReg.vlmul)
+  val lagerThanVL:      Bool =
+    (source1Select >> parameter.vlMaxBits).asUInt.orR || (source1Select >> vlmaxLog2(4, 0)).asUInt.orR
   val baseSelect:       UInt = elementIndex
   val source1Direction: UInt = Mux(
     sub,
