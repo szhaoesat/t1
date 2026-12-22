@@ -40,6 +40,26 @@ package object rtl {
     ((~(scanLeftOr(input) << 1)).asUInt & input)(input.getWidth - 1, 0)
   }
 
+  /** Identity element of an integer reduction, replicated per SEW over one datapath word: vredand / vredminu ->
+    * all ones, vredmin -> INT_MAX, vredmax -> INT_MIN; every other reduction (sum, or, xor, maxu, widening sums,
+    * vcpop) and all FP reductions use 0. Inactive element positions must start from (and keep) this value, otherwise
+    * they are folded into the result as 0.
+    */
+  def reduceIdentity(decode: DecodeBundle, sew1H: UInt, width: Int): UInt = {
+    val uop      = decode(Decoder.uop)
+    val unsigned = decode(Decoder.unsigned1)
+    val intRed   = decode(Decoder.red) && !decode(Decoder.float) && !decode(Decoder.popCount)
+    val isAnd    = intRed && decode(Decoder.logic) && uop === 0.U
+    val isMin    = intRed && decode(Decoder.adder) && uop === 7.U
+    val isMax    = intRed && decode(Decoder.adder) && uop === 6.U
+    def pattern(e8: BigInt, e16: BigInt, e32: BigInt): UInt =
+      Mux1H(sew1H(2, 0), Seq(e8, e16, e32).map(p => Fill(width / 32, p.U(32.W))))
+    val ones   = (-1.S(width.W)).asUInt
+    val intMax = pattern(BigInt("7f7f7f7f", 16), BigInt("7fff7fff", 16), BigInt("7fffffff", 16))
+    val intMin = pattern(BigInt("80808080", 16), BigInt("80008000", 16), BigInt("80000000", 16))
+    Mux(isAnd || (isMin && unsigned), ones, Mux(isMin, intMax, Mux(isMax && !unsigned, intMin, 0.U(width.W))))
+  }
+
   def maskAnd(mask: Bool, data: Data): Data = {
     Mux(mask, data, 0.U.asTypeOf(data))
   }
