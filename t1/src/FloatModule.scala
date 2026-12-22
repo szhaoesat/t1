@@ -327,6 +327,14 @@ class Rsqrt7Fn(val parameter: Rsqrt7FnParameter)
   )
   expOut := Mux(inIsSub, 380.U + normDist, 380.U(10.W) - expIn) >> 1
 
-  out.data           := Mux(outNaN, "x7FC00000".U, Mux(outInf, Cat(sign, "x7f800000".U(31.W)), Cat(sign, expOut, sigOut)))
-  out.exceptionFlags := Mux(outNaN, 16.U, Mux(outInf, 8.U, 0.U))
+  // RVV 1.0 vfrsqrt7 table: +inf -> +0 (no flags); qNaN -> canonical NaN with
+  // no flags; sNaN and -inf..-0 (exclusive) -> canonical NaN with NV.
+  val outZero = in.classifyIn(7)
+  val inQNaN  = in.classifyIn(9)
+  out.data           := Mux(
+    outNaN,
+    "x7FC00000".U,
+    Mux(outInf, Cat(sign, "x7f800000".U(31.W)), Mux(outZero, 0.U(32.W), Cat(sign, expOut, sigOut)))
+  )
+  out.exceptionFlags := Mux(outNaN && !inQNaN, 16.U, Mux(outInf, 8.U, 0.U))
 }

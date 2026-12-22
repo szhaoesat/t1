@@ -833,7 +833,10 @@ class T1(val parameter: T1Parameter)
     */
   val instructionFinished: Vec[Vec[Bool]] = Wire(Vec(parameter.laneNumber, Vec(parameter.chainingSize, Bool())))
 
-  val vxsatReportVec: Vec[UInt] = Wire(Vec(parameter.laneNumber, UInt(parameter.chainingSize.W)))
+  // Lanes report vxsat one-hot per instruction index (indexToOH -> chaining1HBits
+  // bits); a chainingSize-wide vector truncated the upper half, dropping vxsat of
+  // every instruction whose index had bit log2(chainingSize) set.
+  val vxsatReportVec: Vec[UInt] = Wire(Vec(parameter.laneNumber, UInt(parameter.chaining1HBits.W)))
   val vxsatReport = vxsatReportVec.reduce(_ | _)
 
   /** Special instructions which will be allocate to the last slot.
