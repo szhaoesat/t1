@@ -510,8 +510,12 @@ class MaskUnit(val parameter: T1Parameter)
     // for prioritizeLane
     // for last group remainder lastGroupRemaining
     val laneDatalog   = log2Ceil(parameter.datapathWidth)
-    val lastLaneIndex = (lastGroupRemaining >> laneDatalog).asUInt -
-      !changeUIntSize(lastGroupRemaining, laneDatalog).orR
+    // lastGroupRemaining is the 0-based index of the last mask bit, so the lane
+    // holding it is simply lastGroupRemaining >> laneDatalog.  (Treating it as a
+    // count and subtracting one underflowed to the last lane for vl = 1 -- every
+    // lane was then waited for and vfirst.m hung -- and skipped the lane holding
+    // element 32k for vl = 32k + 1.)
+    val lastLaneIndex = (lastGroupRemaining >> laneDatalog).asUInt
     val dataNeedForPL = scanRightOr(UIntToOH(lastLaneIndex))
 
     // for !prioritizeLane
