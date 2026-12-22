@@ -514,9 +514,16 @@ class LaneExecutionBridge(parameter: LaneParameter, isLastSlot: Boolean, slotInd
       VecInit(dataVec.zipWithIndex.map { case (d, i) => Mux(reduceUpdateByteMask(i), d, ResultVec(i)) }).asUInt
     }
     // update `reduceResult`
+    // A new reduction starts from the identity of its operation (not 0): masked-off and tail element positions
+    // never update `reduceResult`, so they are folded into the result with exactly this value.
+    val newReduceInit: UInt = Mux(
+      enqueue.fire && enqueue.bits.groupCounter === 0.U,
+      org.chipsalliance.t1.rtl.reduceIdentity(enqueue.bits.decodeResult, enqueue.bits.vSew1H, parameter.datapathWidth),
+      0.U(parameter.datapathWidth.W)
+    )
     when((dataResponse.valid && recordQueue.deq.bits.decodeResult(Decoder.red)) || updateMaskResult.get) {
       reduceResult.get := cutUIntBySize(
-        Mux(updateMaskResult.get, 0.U, updateReduceResult.get),
+        Mux(updateMaskResult.get, newReduceInit, updateReduceResult.get),
         parameter.datapathWidth / parameter.eLen
       )
     }

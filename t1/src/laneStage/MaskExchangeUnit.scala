@@ -403,9 +403,12 @@ class MaskExchangeUnit(parameter: LaneParameter) extends Module {
     reduceResultSize    := log2Ceil(parameter.datapathWidth / 8).U
     when(maskPipeEnqReduce) {
       when(firstFroup && firstLane) {
+        // vs1[0] in the element-0 position; the other element positions of the word start from the identity of
+        // the reduction (they are folded together at the end).
         reduceResult := maskAnd(
           !enqIsPop,
-          maskReqQueue.deq.bits.maskPipe.source1 & enqBitMask
+          (maskReqQueue.deq.bits.maskPipe.source1 & enqBitMask) |
+            (reduceIdentity(maskPipeEnqReq.decodeResult, enqSew, parameter.datapathWidth) & (~enqBitMask).asUInt)
         )
       }
       when(reduceStart) {
@@ -1034,7 +1037,10 @@ class MaskExchangeUnit(parameter: LaneParameter) extends Module {
 
   val cutResponse = cutUIntBySize(reduceResponse.bits.data, parameter.laneScale)
   val cutResult   = cutUIntBySize(reduceResult, parameter.laneScale)
-  val fpValid     = maskPipeReqReg.fpReduceValid.getOrElse(0.U) | Fill(parameter.laneScale, !maskPipeIsOrder)
+  // Lanes without any valid FP element must not contribute their (zero) partial result to an unordered FP
+  // reduction either (vfredmin/vfredmax/vfredusum), not only to the ordered one.
+  val fpValid     = maskPipeReqReg.fpReduceValid.getOrElse(0.U) |
+    Fill(parameter.laneScale, !maskPipeIsOrder && !maskPipeReqReg.decodeResult(Decoder.float))
   when(reduceVRFResponseFire) {
     reduceResult := VecInit(cutResponse.zipWithIndex.map { case (res, index) =>
       Mux(
