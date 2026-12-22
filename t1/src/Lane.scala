@@ -656,20 +656,15 @@ class Lane(val parameter: LaneParameter) extends Module with SerializableModule[
   val instructionValid:     UInt = Wire(UInt(parameter.chaining1HBits.W))
   val instructionValidNext: UInt = RegNext(instructionValid, 0.U)
 
+  val vxsatResult: UInt = RegInit(0.U(parameter.chaining1HBits.W))
+  vxsatReport  := vxsatResult
+  fflagsReport := VecInit(responseVec.map(r => Mux(r.valid, r.bits.exceptionFlags, 0.U(5.W)))).reduce(_ | _)
+
   // Overflow occurs
   val vxsatEnq: Vec[UInt] = Wire(Vec(parameter.chainingSize, UInt(parameter.chaining1HBits.W)))
 
-  val vxsatResult: UInt = RegInit(0.U(parameter.chaining1HBits.W))
-  // vxsatEnq can coincide with instructionFinishInSlot (the lane's last
-  // saturating element group), which clears vxsatResult before T1 samples it;
-  // report the same-cycle enqueue combinationally so vxsat is never dropped.
-  vxsatReport  := vxsatResult | vxsatEnq.reduce(_ | _)
-  fflagsReport := VecInit(responseVec.map(r => Mux(r.valid, r.bits.exceptionFlags, 0.U(5.W)))).reduce(_ | _)
-
-
   val instructionFinishInSlot: UInt = Wire(UInt(parameter.chaining1HBits.W))
-  // vxsatEnq and instructionFinished can happen in the same cycle; the
-  // vxsatReport bypass above keeps that saturation visible to T1.
+  // vxsatEnq and instructionFinished cannot happen at the same time
   vxsatResult := (vxsatEnq.reduce(_ | _) | vxsatResult) & (~instructionFinishInSlot).asUInt
 
   /** assert when a instruction will not use mask unit */
