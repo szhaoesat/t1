@@ -766,16 +766,19 @@ class MaskUnit(val parameter: T1Parameter)
   val readVs1Valid: Bool =
     (compress || mvRd) && !readVS1Reg.requestSend || gatherSRead
   readVS1Req.vs := instReg.vs1
-  when(compress) {
-    val logLaneNumber = log2Ceil(parameter.laneNumber)
-    readVS1Req.vs       := instReg.vs1 + (readVS1Reg.readIndex >> (parameter.laneParam.vrfOffsetBits + logLaneNumber))
-    readVS1Req.offset   := readVS1Reg.readIndex >> logLaneNumber
-    readVS1Req.readLane := changeUIntSize(readVS1Reg.readIndex, logLaneNumber)
-  }.elsewhen(gatherSRead || gatherWaiteRead) {
+  // A vrgather.vx/.vi read (only issued while the mask unit is idle) has priority: `compress` is decoded from
+  // instReg, which still holds the previous mask-unit instruction, so after a vcompress.vm the gather read was
+  // addressed like a compress read (lane/offset from readIndex) and returned vs2[0] instead of vs2[x[rs1]].
+  when(gatherSRead || gatherWaiteRead) {
     readVS1Req.vs         := instReg.vs1 + gatherGrowth
     readVS1Req.offset     := gatherOffset
     readVS1Req.readLane   := gatherLane
     readVS1Req.dataOffset := gatherDatOffset
+  }.elsewhen(compress) {
+    val logLaneNumber = log2Ceil(parameter.laneNumber)
+    readVS1Req.vs       := instReg.vs1 + (readVS1Reg.readIndex >> (parameter.laneParam.vrfOffsetBits + logLaneNumber))
+    readVS1Req.offset   := readVS1Reg.readIndex >> logLaneNumber
+    readVS1Req.readLane := changeUIntSize(readVS1Reg.readIndex, logLaneNumber)
   }
 
   val compressUnitResultQueue: QueueIO[CompressOutput] = Queue.io(new CompressOutput(compressParam), 4, flow = true)
