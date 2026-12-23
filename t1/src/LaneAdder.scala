@@ -290,8 +290,17 @@ class LaneAdder(val parameter: LaneAdderParam) extends VFUModule with Serializab
         VecInit(maskResponseVec(3), maskResponseVec(1), maskResponseVec(2), maskResponseVec(3))
       )
     )
-    // saturation of inactive (masked-off / tail) elements must not set vxsat
-    (responseSelect.asUInt, maskResponseSelect.asUInt, overflowVec.asUInt & subRequest.executeMask)
+    // saturation of inactive (masked-off / tail) elements must not set vxsat. executeMask has one bit per element
+    // (packed in the low bits), overflowVec one bit per byte: expand the element mask to bytes for SEW 16/32.
+    val executeByteMask: UInt = Mux1H(
+      vSew1H,
+      Seq(
+        subRequest.executeMask,
+        FillInterleaved(2, subRequest.executeMask(1, 0)),
+        Fill(4, subRequest.executeMask(0))
+      )
+    )
+    (responseSelect.asUInt, maskResponseSelect.asUInt, overflowVec.asUInt & executeByteMask)
   }
 
   response.data          := VecInit(responseVec.map(_._1)).asUInt

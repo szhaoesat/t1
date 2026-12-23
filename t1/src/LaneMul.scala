@@ -299,7 +299,15 @@ class LaneMul(val parameter: LaneMulParam) extends VFUModule with SerializableMo
           Seq(lsbVec(index), msbVec(index), roundingResultVec(index), overflowData(index))
         )
       }).asUInt,
-      (overflowSelect.asUInt & subRequest.executeMask).orR && subRequest.saturate
+      // executeMask is one bit per element, overflowSelect one per byte
+      (overflowSelect.asUInt & Mux1H(
+        sew1H,
+        Seq(
+          subRequest.executeMask,
+          FillInterleaved(2, subRequest.executeMask(1, 0)),
+          Fill(4, subRequest.executeMask(0))
+        )
+      )).orR && subRequest.saturate
     )
   }
   response.data := VecInit(responseVec.map(_._1)).asUInt
