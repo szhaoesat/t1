@@ -1032,7 +1032,7 @@ class T1(val parameter: T1Parameter)
     */
   val isSlideVX:  Bool = decodeResult(Decoder.maskPipeUop) === BitPat("b001?1") && !decodeResult(Decoder.itype)
   val vlmaxLog2:  UInt = (log2Ceil(parameter.vLen / 8).U(5.W) - requestRegCSR.vSew(1, 0)) +
-    Cat(Fill(2, requestRegCSR.vlmul(2)), requestRegCSR.vlmul)
+    (Fill(2, requestRegCSR.vlmul(2)) ## requestRegCSR.vlmul)
   val vlmaxValue: UInt = (1.U(parameter.xLen.W) << vlmaxLog2(3, 0)).asUInt(parameter.xLen - 1, 0)
   val slideOffset: UInt =
     Mux(requestRegDequeue.bits.rs1Data > vlmaxValue, vlmaxValue, requestRegDequeue.bits.rs1Data)
