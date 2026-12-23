@@ -374,9 +374,11 @@ class MaskUnit(val parameter: T1Parameter)
       * exceeds vlMax. vlmul needs to distinguish between integers and floating points
       */
     val overlap     =
-      (vlmul(2) && decimal >= intLMULInput(3, 1)) ||
+      // fractional LMUL: anything outside the first register (growth != 0) is out of range too
+      (vlmul(2) && (decimal >= intLMULInput(3, 1) || accessRegGrowth.orR)) ||
         (!vlmul(2) && accessRegGrowth >= intLMULInput) ||
-        (elementIndex >> log2Ceil(parameter.vLen)).asUInt.orR
+        // byte position beyond 8 registers (the truncated position above wraps, e.g. e32 index 300)
+        ((elementIndex << sew).asUInt >> log2Ceil(parameter.vLen)).asUInt.orR
     val notNeedRead = overlap
     val reallyGrowth: UInt = changeUIntSize(accessRegGrowth, 3)
     (dataOffset, accessLane, offset, reallyGrowth, notNeedRead)
@@ -642,9 +644,10 @@ class MaskUnit(val parameter: T1Parameter)
       * exceeds vlMax. vlmul needs to distinguish between integers and floating points
       */
     val overlap      =
-      (vlmul(2) && decimal >= intLMULInput(3, 1)) ||
+      // fractional LMUL: anything outside the first register (growth != 0) is out of range too
+      (vlmul(2) && (decimal >= intLMULInput(3, 1) || accessRegGrowth.orR)) ||
         (!vlmul(2) && accessRegGrowth >= intLMULInput) ||
-        (elementIndex >> log2Ceil(parameter.vLen)).asUInt.orR
+        ((elementIndex << sewInt).asUInt >> log2Ceil(parameter.vLen)).asUInt.orR
     val elementValid = valid.getOrElse(true.B)
     val notNeedRead  = overlap || !elementValid
     val reallyGrowth: UInt = changeUIntSize(accessRegGrowth, 3)
