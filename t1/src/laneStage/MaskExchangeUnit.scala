@@ -681,13 +681,7 @@ class MaskExchangeUnit(parameter: LaneParameter) extends Module {
 
   val sub:              Bool = !maskPipeReqReg.decodeResult(Decoder.maskPipeUop)(1)
   val source1IsScala:   Bool = maskPipeReqReg.decodeResult(Decoder.maskPipeUop)(0)
-  // vslide{up,down}.vx with an offset >= VLMAX only selects out-of-range elements (slidedown -> 0, slideup ->
-  // unchanged), exactly like offset == VLMAX. Clamp such offsets to VLMAX: larger values hung the mask pipe
-  // (e.g. vslidedown.vx e16,m1 offset 999..2047, e8 masked offset 100000).
-  val vlmaxLog2: UInt = (log2Ceil(parameter.vLen / 8).U(5.W) - OHToUInt(maskPipeMessageReg.sew1H(2, 0))) +
-    Cat(Fill(2, maskPipeMessageReg.vlmul(2)), maskPipeMessageReg.vlmul)
-  val vlmaxValue: UInt = (1.U((parameter.vlMaxBits + 1).W) << vlmaxLog2(3, 0)).asUInt
-  val source1Raw: UInt = Mux(
+  val source1Select:    UInt = Mux(
     source1IsScala,
     Mux(
       maskPipeReqReg.decodeResult(Decoder.itype),
@@ -696,7 +690,6 @@ class MaskExchangeUnit(parameter: LaneParameter) extends Module {
     ),
     1.U
   )
-  val source1Select:    UInt = Mux(source1IsScala && (source1Raw > vlmaxValue), vlmaxValue, source1Raw)
   val lagerThanVL:      Bool = (source1Select >> parameter.vlMaxBits).asUInt.orR
   val baseSelect:       UInt = elementIndex
   val source1Direction: UInt = Mux(

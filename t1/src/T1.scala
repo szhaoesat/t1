@@ -1025,11 +1025,22 @@ class T1(val parameter: T1Parameter)
     re.state.idle || (instIndexL(re.record.instructionIndex, requestReg.bits.instructionIndex) && notSameLSB)
   }.reduce(_ && _)
 
+  /** vslideup/vslidedown.vx: OFFSET is the full unsigned x[rs1] (not truncated / sign-extended to SEW like other
+    * scalar operands), and any OFFSET >= VLMAX behaves exactly like VLMAX (slidedown -> 0, slideup -> vd unchanged).
+    * Hand every stage (lanes and mask unit) the same in-range value: SEW-truncated or huge offsets made the
+    * lanes and the mask exchange disagree and hung the slide (e.g. vslidedown.vx e16,m1 offset 1000).
+    */
+  val isSlideVX:  Bool = decodeResult(Decoder.maskPipeUop) === BitPat("b001?1") && !decodeResult(Decoder.itype)
+  val vlmaxLog2:  UInt = (log2Ceil(parameter.vLen / 8).U(5.W) - requestRegCSR.vSew(1, 0)) +
+    Cat(Fill(2, requestRegCSR.vlmul(2)), requestRegCSR.vlmul)
+  val vlmaxValue: UInt = (1.U(parameter.xLen.W) << vlmaxLog2(3, 0)).asUInt(parameter.xLen - 1, 0)
+  val slideOffset: UInt =
+    Mux(requestRegDequeue.bits.rs1Data > vlmaxValue, vlmaxValue, requestRegDequeue.bits.rs1Data)
   val source1Select: UInt =
     Mux(
       decodeResult(Decoder.gather),
       maskUnit.io.gatherData.bits,
-      Mux(decodeResult(Decoder.itype), immSignExtend, source1Extend)
+      Mux(decodeResult(Decoder.itype), immSignExtend, Mux(isSlideVX, slideOffset, source1Extend))
     )
 
   // data eew for extend type
@@ -1263,7 +1274,8 @@ class T1(val parameter: T1Parameter)
   maskUnit.io.instReq.valid                 := requestRegDequeue.fire && requestReg.bits.decodeResult(Decoder.maskUnit)
   maskUnit.io.instReq.bits.instructionIndex := requestReg.bits.instructionIndex
   maskUnit.io.instReq.bits.decodeResult     := decodeResult
-  maskUnit.io.instReq.bits.readFromScala    := Mux(decodeResult(Decoder.itype), imm, requestRegDequeue.bits.rs1Data)
+  maskUnit.io.instReq.bits.readFromScala    :=
+    Mux(decodeResult(Decoder.itype), imm, Mux(isSlideVX, slideOffset, requestRegDequeue.bits.rs1Data))
   maskUnit.io.instReq.bits.sew              := T1Issue.vsew(requestReg.bits.issue)
   maskUnit.io.instReq.bits.maskType         := maskType
   maskUnit.io.instReq.bits.vxrm             := requestReg.bits.issue.vcsr(5, 3)
