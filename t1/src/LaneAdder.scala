@@ -263,9 +263,12 @@ class LaneAdder(val parameter: LaneAdderParam) extends VFUModule with Serializab
             //      7f - 0 = 7f + ff + 1 + 1 = 180 -average-> c0(需要去掉最高位) -> 40
             // allNegativeVec(index) && data(7):
             // 包含特殊的下溢出： average(0xfff8 - 0x7fff) = 0x10ffd >> 1
+            // The adder returns bits [n:1] of the unsigned n-bit sum, so data(7) is that sum's carry-out. For the
+            // signed (n+1)-bit value the top bit is carry-out ^ sign(op0) ^ sign(op1) (sign extension of both
+            // addends). The previous heuristic got e.g. vasub(0x7f, 0x80) = 0x00 instead of 0x80.
             Mux(
               subRequest.average && isFirstBlock(index),
-              (allNegativeVec(index) && data(7)) || (data(6) && anyNegativeVec(index) && (!isSub || !data(7))),
+              data(7) ^ (anyNegativeVec(index) && !allNegativeVec(index)),
               data(7)
             ),
             (subRequest.average && isFirstBlock(index) && isSub) ^ data(7)
