@@ -35,6 +35,8 @@ class LaneAdderReq(datapathWidth: Int) extends VFUPipeBundle {
   val vxrm:         UInt      = UInt(2.W)
   val vSew:         UInt      = UInt(2.W)
   val executeIndex: UInt      = UInt(2.W)
+  // active (body, unmasked) bytes of this request: only they may raise vxsat
+  val executeMask:  UInt      = UInt((datapathWidth / 8).W)
 }
 
 class LaneAdderResp(datapathWidth: Int) extends VFUPipeBundle {
@@ -71,6 +73,7 @@ class LaneAdder(val parameter: LaneAdderParam) extends VFUModule with Serializab
       sink := cutUIntBySize(source, parameter.laneScale)(index)
     }
     subRequest.mask := cutUIntBySize(request.mask, parameter.laneScale)(index)
+    subRequest.executeMask := cutUIntBySize(request.executeMask, parameter.laneScale)(index)
 
     // todo: decode
     // ["add", "sub", "slt", "sle", "sgt", "sge", "max", "min", "seq", "sne", "adc", "sbc"]
@@ -284,7 +287,8 @@ class LaneAdder(val parameter: LaneAdderParam) extends VFUModule with Serializab
         VecInit(maskResponseVec(3), maskResponseVec(1), maskResponseVec(2), maskResponseVec(3))
       )
     )
-    (responseSelect.asUInt, maskResponseSelect.asUInt, overflowVec.asUInt)
+    // saturation of inactive (masked-off / tail) elements must not set vxsat
+    (responseSelect.asUInt, maskResponseSelect.asUInt, overflowVec.asUInt & subRequest.executeMask)
   }
 
   response.data          := VecInit(responseVec.map(_._1)).asUInt

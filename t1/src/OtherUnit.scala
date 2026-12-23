@@ -113,7 +113,13 @@ class OtherUnit(val parameter: OtherUnitParam) extends VFUModule with Serializab
   val roundResultOverlap: Bool =
     roundRemainder.orR && !(request.sign && (roundRemainder | clipMask).andR && roundSignBits)
   val differentSign:      Bool = request.sign && roundSignBits && !request.src(1)(parameter.datapathWidth - 1)
-  val clipResult = Mux(roundResultOverlap || differentSign, largestClipResult, roundResult)
+  // vnclip saturates a negative source below the narrow INT_MIN to INT_MIN (not to INT_MAX).
+  val smallestClipResult: UInt = (clipMask & (~(clipMask >> 1)).asUInt).asUInt
+  val clipResult = Mux(
+    roundResultOverlap || differentSign,
+    Mux(signValue && !differentSign, smallestClipResult, largestClipResult),
+    roundResult
+  )
 
   val indexRes: UInt = Mux1H(
     vSewOH(2, 0),
