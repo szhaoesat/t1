@@ -770,7 +770,9 @@ class MaskUnitWriteBundle(parameter: LaneParameter) extends Bundle {
 }
 
 class MaskUnitReadVs1(parameter: T1Parameter) extends Bundle {
-  val indexSize:       Int  = log2Ceil(parameter.vLen * 8 / parameter.datapathWidth / parameter.laneNumber)
+  // vs1 word index; compress/viota at SEW=8, LMUL=8 walk a whole mask register (vLen / datapathWidth words)
+  val indexSize:       Int  =
+    log2Ceil(math.max(parameter.vLen * 8 / parameter.datapathWidth / parameter.laneNumber, parameter.vLen / parameter.datapathWidth))
   val dataValid:       Bool = Bool()
   val requestSend:     Bool = Bool()
   val sendToExecution: Bool = Bool()
