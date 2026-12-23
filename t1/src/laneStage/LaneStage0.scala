@@ -173,8 +173,15 @@ class LaneStage0(parameter: LaneParameter, isLastSlot: Boolean)
   val slideExecuteGroup = Wire(UInt(parameter.groupNumberBits.W))
   val firstSlideDownGroup: Bool = (enqueue.bits.decodeResult(Decoder.maskPipeUop) === BitPat("b0010?")) &&
     (slideExecuteGroup === 0.U)
+  // vslide1up writes x[rs1] into element 0 when lane 0's first group enters the mask pipe
+  // (MaskExchangeUnit.slide0Replenish). Send that group even if all of its own source elements are filtered
+  // (their destinations masked off / beyond vl), otherwise element 0 is never written and the instruction hangs
+  // waiting for that write (e.g. masked vslide1up.vx at vl=1, or e32 with v0 = 0x55..).
+  val firstSlide1UpGroup: Bool = (enqueue.bits.decodeResult(Decoder.maskPipeUop) === BitPat("b00110")) &&
+    (slideExecuteGroup === 0.U) && (enqueue.bits.laneIndex === 0.U) && enqueue.bits.maskE0
   val normalDeqValid =
-    (!updateLaneState.outOfExecutionRange || enqueue.bits.additionalRW || firstSlideDownGroup) && notMaskedAllElement
+    ((!updateLaneState.outOfExecutionRange || enqueue.bits.additionalRW || firstSlideDownGroup) &&
+      notMaskedAllElement) || firstSlide1UpGroup
   val emptyValid:   Bool              = Wire(Bool())
   // 超出范围的一组不压到流水里面去
   val enqFire:      Bool              = enqueue.fire && (normalDeqValid || emptyValid)
