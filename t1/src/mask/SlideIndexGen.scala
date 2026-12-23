@@ -84,7 +84,8 @@ class SlideIndexGen(parameter: T1Parameter) extends Module {
       * exceeds vlMax. vlmul needs to distinguish between integers and floating points
       */
     val overlap      =
-      (vlmul(2) && decimal >= intLMULInput(3, 1)) ||
+      // fractional LMUL: anything outside the first register (growth != 0) is out of range too
+      (vlmul(2) && (decimal >= intLMULInput(3, 1) || accessRegGrowth.orR)) ||
         (!vlmul(2) && accessRegGrowth >= intLMULInput) ||
         (allDataPosition >> log2Ceil(parameter.vLen)).asUInt.orR
     val unChange     = slideUp && (elementIndex.asBools.last || lagerThanVL)

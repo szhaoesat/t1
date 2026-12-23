@@ -749,7 +749,8 @@ class MaskExchangeUnit(parameter: LaneParameter) extends Module {
       * exceeds vlMax. vlmul needs to distinguish between integers and floating points
       */
     val readOverlap =
-      (vlmul(2) && readDecimal >= intLMULInput(3, 1)) ||
+      // fractional LMUL: anything outside the first register (growth != 0) is out of range too
+      (vlmul(2) && (readDecimal >= intLMULInput(3, 1) || readAccessRegGrowth.orR)) ||
         (!vlmul(2) && readAccessRegGrowth >= intLMULInput) ||
         (readAllDataPosition >> log2Ceil(parameter.vLen)).asUInt.orR
     val unChange    = slideUp && (elementIndex.asBools.last || lagerThanVL)
