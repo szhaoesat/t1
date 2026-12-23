@@ -811,12 +811,32 @@ class MaskUnit(val parameter: T1Parameter)
   }
   val readVs1AckFire: Vec[Bool] = Wire(Vec(parameter.laneNumber, Bool()))
   val readVs1AckData: Vec[UInt] = Wire(Vec(parameter.laneNumber, UInt(parameter.datapathWidth.W)))
+  // At SEW=8 a row holds laneNumber * datapathWidth / 8 elements, so compress/viota need that many vs1 (mask) bits
+  // per row; with datapathWidth = 32 and 16 lanes that is 64 bits = 2 vs1 reads. The first reads of a row are
+  // collected here (lowest word first) and the row is only presented once the last word arrived.
+  val vs1WordsPerRow8: Int = math.max(1, parameter.laneNumber / 8)
+  val vs1PartData:  UInt = RegInit(0.U((math.max(1, vs1WordsPerRow8 - 1) * parameter.datapathWidth).W))
+  val vs1PartCount: UInt = RegInit(0.U(math.max(1, log2Ceil(vs1WordsPerRow8)).W))
+  val vs1NeedMore:  Bool =
+    if (vs1WordsPerRow8 > 1) compress && sew1H(0) && !gatherWaiteRead && vs1PartCount =/= (vs1WordsPerRow8 - 1).U
+    else false.B
   when(readVs1AckFire.asUInt.orR) {
-    readVS1Reg.data      := Mux1H(readVs1AckFire, readVs1AckData) >> (readVS1Req.dataOffset ## 0.U(3.W))
-    readVS1Reg.dataValid := true.B
+    val ackData = Mux1H(readVs1AckFire, readVs1AckData) >> (readVS1Req.dataOffset ## 0.U(3.W))
+    when(vs1NeedMore) {
+      vs1PartData            := (changeUIntSize(ackData, parameter.datapathWidth) ## vs1PartData) >> parameter.datapathWidth
+      vs1PartCount           := vs1PartCount + 1.U
+      readVS1Reg.requestSend := false.B
+      readVS1Reg.readIndex   := readVS1Reg.readIndex + 1.U
+    }.otherwise {
+      readVS1Reg.data      := ackData
+      readVS1Reg.dataValid := true.B
+    }
     when(gatherWaiteRead) {
       gatherReadState := sResponse
     }
+  }
+  when(instReq.valid || gatherRequestFire) {
+    vs1PartCount := 0.U
   }
   // s1 read vrf
   readChannel.zipWithIndex.foreach { case (request, index) =>
@@ -863,7 +883,8 @@ class MaskUnit(val parameter: T1Parameter)
       else
         requestCounter(log2Ceil(setSize) - 1, 0)
     val selectVS1:   UInt =
-      if (parameter.datapathWidth <= vs1Size) readVS1Reg.data
+      if (parameter.datapathWidth < vs1Size) readVS1Reg.data ## vs1PartData
+      else if (parameter.datapathWidth == vs1Size) readVS1Reg.data
       else
         cutUIntBySize(readVS1Reg.data, setSize)(vs1SetIndex)
     val willChangeVS1Index = vs1SetIndex.andR
@@ -877,6 +898,7 @@ class MaskUnit(val parameter: T1Parameter)
     readVS1Reg.dataValid   := false.B
     readVS1Reg.requestSend := false.B
     readVS1Reg.readIndex   := readVS1Reg.readIndex + 1.U
+    vs1PartCount           := 0.U
   }
   viotaCounterAdd := compressUnit.io.in.fire
 

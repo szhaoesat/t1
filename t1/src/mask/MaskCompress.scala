@@ -31,7 +31,8 @@ class CompressInput(parameter: CompressParam) extends Bundle {
   val eew:            UInt = UInt(2.W)
   val uop:            UInt = UInt(3.W)
   val readFromScalar: UInt = UInt(parameter.datapathWidth.W)
-  val source1:        UInt = UInt(parameter.datapathWidth.W)
+  // compress/viota: the row's mask bits (SEW=8 needs laneNumber * datapathWidth / 8 of them); vmv.x.s: the data
+  val source1:        UInt = UInt(math.max(parameter.datapathWidth, parameter.laneNumber * parameter.datapathWidth / 8).W)
   // one bit per element of a row: laneNumber * datapathWidth / 8 elements at SEW=8 (64 > datapathWidth)
   val mask:           UInt = UInt((parameter.laneNumber * parameter.datapathWidth / 8).W)
   val source2:        UInt = UInt((parameter.laneNumber * parameter.datapathWidth).W)
@@ -305,7 +306,7 @@ class MaskCompress(val parameter: CompressParam)
       if (parameter.xLen > dataBits) {
         Fill(parameter.xLen - dataBits, in.bits.source1(dataBits - 1)) ## in.bits.source1(dataBits - 1, 0)
       } else {
-        in.bits.source1
+        in.bits.source1(parameter.xLen - 1, 0)
       }
     }
   )
