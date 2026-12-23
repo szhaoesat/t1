@@ -111,7 +111,10 @@ object Queue {
 
       fifo.io.diag_n := ~(false.B)
 
-      io.enq.ready       := !fifo.io.full || (if (pipe) io.deq.ready else false.B)
+      // DW_fifo_s1_sf refuses a push while full even if a pop happens in the same cycle (overflow error, data not
+      // written), so `pipe` cannot be honoured on top of it: accepting enq when full && deq.ready silently dropped
+      // the element (seen as lost vrgather.vv writes and a hang in the mask exchange unit's write queue).
+      io.enq.ready       := !fifo.io.full
       fifo.io.push_req_n := ~(io.enq.fire && (if (flow) !(fifo.io.empty && io.deq.ready) else true.B))
       fifo.io.data_in    := dataIn
 
