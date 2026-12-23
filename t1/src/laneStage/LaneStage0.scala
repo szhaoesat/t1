@@ -159,12 +159,22 @@ class LaneStage0(parameter: LaneParameter, isLastSlot: Boolean)
     .getOrElse(0.U)
   val stageWire:           LaneStage0Dequeue = Wire(new LaneStage0Dequeue(parameter, isLastSlot))
   // 这一组如果全被masked了也不压进流水
+  // For vrgather.vv/vrgatherei16.vv the mask stage only executes elements of the vl-corrected mask; a group whose
+  // only set mask bits are tail elements (e.g. vl=1, v0=0x7e) used to be sent anyway, never made the mask stage busy,
+  // so its `maskStageClear` never came and the lane waited forever. Decide on the corrected mask for gathers.
+  val gatherMaskPipe:     Bool = enqueue.bits.decodeResult(Decoder.maskPipeType) &&
+    enqueue.bits.decodeResult(Decoder.maskPipeUop) === BitPat("b0001?")
+  val maskForNotMasked:   UInt = Mux(
+    gatherMaskPipe,
+    stageWire.maskForMaskInput & stageWire.boundaryMaskCorrection,
+    stageWire.maskForMaskInput
+  )
   val notMaskedAllElement: Bool              = Mux1H(
     sourceSew1HSelect,
     Seq(
-      stageWire.maskForMaskInput.orR,
-      cutUIntBySize(stageWire.maskForMaskInput, 2).head.orR,
-      cutUIntBySize(stageWire.maskForMaskInput, 4).head.orR
+      maskForNotMasked.orR,
+      cutUIntBySize(maskForNotMasked, 2).head.orR,
+      cutUIntBySize(maskForNotMasked, 4).head.orR
     )
   ) || enqueue.bits.maskNotMaskedElement ||
     enqueue.bits.decodeResult(Decoder.maskDestination) || enqueue.bits.decodeResult(Decoder.red) ||
