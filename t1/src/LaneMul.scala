@@ -36,6 +36,9 @@ class LaneMulReq(sourceWidth: Int) extends VFUPipeBundle {
 
   /** Rounding mode register */
   val vxrm: UInt = UInt(2.W)
+
+  /** active (body, unmasked) bytes: only they may raise vxsat */
+  val executeMask: UInt = UInt((sourceWidth / 8).W)
 }
 
 class LaneMulResponse(parameter: LaneMulParam) extends VFUPipeBundle {
@@ -70,6 +73,7 @@ class LaneMul(val parameter: LaneMulParam) extends VFUModule with SerializableMo
     subRequest.src.zip(request.src).foreach { case (sink, source) =>
       sink := cutUIntBySize(source, parameter.laneScale)(index)
     }
+    subRequest.executeMask := cutUIntBySize(request.executeMask, parameter.laneScale)(index)
 
     // vs1 一定是被乘数
     val mul0:            UInt      = subRequest.src.head
@@ -295,7 +299,15 @@ class LaneMul(val parameter: LaneMulParam) extends VFUModule with SerializableMo
           Seq(lsbVec(index), msbVec(index), roundingResultVec(index), overflowData(index))
         )
       }).asUInt,
-      overflowSelect.asUInt.orR && subRequest.saturate
+      // executeMask is one bit per element, overflowSelect one per byte
+      (overflowSelect.asUInt & Mux1H(
+        sew1H,
+        Seq(
+          subRequest.executeMask,
+          FillInterleaved(2, subRequest.executeMask(1, 0)),
+          Fill(4, subRequest.executeMask(0))
+        )
+      )).orR && subRequest.saturate
     )
   }
   response.data := VecInit(responseVec.map(_._1)).asUInt
