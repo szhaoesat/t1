@@ -32,7 +32,8 @@ class CompressInput(parameter: CompressParam) extends Bundle {
   val uop:            UInt = UInt(3.W)
   val readFromScalar: UInt = UInt(parameter.datapathWidth.W)
   val source1:        UInt = UInt(parameter.datapathWidth.W)
-  val mask:           UInt = UInt(parameter.datapathWidth.W)
+  // one bit per element of a row: laneNumber * datapathWidth / 8 elements at SEW=8 (64 > datapathWidth)
+  val mask:           UInt = UInt((parameter.laneNumber * parameter.datapathWidth / 8).W)
   val source2:        UInt = UInt((parameter.laneNumber * parameter.datapathWidth).W)
   val pipeData:       UInt = UInt((parameter.laneNumber * parameter.datapathWidth).W)
   val groupCounter:   UInt = UInt(parameter.groupNumberBits.W)
@@ -173,7 +174,9 @@ class MaskCompress(val parameter: CompressParam)
       VecInit(Seq.tabulate(parameter.laneNumber) { index =>
         val dataSize = (parameter.datapathWidth / 8) / eew
         val res: Seq[UInt] = Seq.tabulate(dataSize) { i =>
-          val maskIndex: Int = (parameter.datapathWidth - 1).min(dataSize * index + i)
+          // the element mask covers the whole row; it used to be truncated to datapathWidth bits and clamped
+          // here, so at SEW=8 elements 32..63 of a row took element 31's mask/vl bit (tail elements written)
+          val maskIndex: Int = dataSize * index + i
           Fill(eew, maskPipe(maskIndex))
         }
         // 4 bit mask

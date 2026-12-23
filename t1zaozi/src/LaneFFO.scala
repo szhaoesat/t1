@@ -87,7 +87,9 @@ object LaneFFO extends Generator[LaneFFOParam, LaneFFOLayers, LaneFFOInterface, 
         ro,
         oh,
         inc.asBits.bits(p.datapathWidth - 1, 0).asUInt,
-        1.U
+        // no set bit (yet): every active element of vmsbf/vmsif is set -- all ones, as in the original
+        // Chisel LaneFFO (-1.S); `1.U` set only element 0
+        allOnes
       )
     )
 
