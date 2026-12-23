@@ -655,9 +655,10 @@ class MaskExchangeUnit(parameter: LaneParameter) extends Module {
     )
   }
 
-  val slideSizeNegative = !maskPipeReqReg.decodeResult(Decoder.itype) && maskPipeMessageReg.readFromScala(
-    parameter.eLen - 1
-  ) && maskPipeReqReg.groupCounter.andR
+  // readFromScala is only an operand for slides; for vrgather.vv/vrgatherei16.vv it carries whatever the last
+  // vrgather.vx/.vi read left in the mask unit and must be ignored.
+  val slideSizeNegative = maskPipeIsSlid && !maskPipeReqReg.decodeResult(Decoder.itype) &&
+    maskPipeMessageReg.readFromScala(parameter.eLen - 1) && maskPipeReqReg.groupCounter.andR
   val elementHead       = Fill(parameter.eLen, slideSizeNegative)
   val elementIndex: UInt = Mux1H(
     sew1HSelect,
@@ -680,7 +681,8 @@ class MaskExchangeUnit(parameter: LaneParameter) extends Module {
   val source1:      UInt = CollapseOperand(maskPipeMessageReg.source1)
 
   val sub:              Bool = !maskPipeReqReg.decodeResult(Decoder.maskPipeUop)(1)
-  val source1IsScala:   Bool = maskPipeReqReg.decodeResult(Decoder.maskPipeUop)(0)
+  // maskPipeUop(0) means .vx/.vi only for slides (b001?1); for gather it selects vrgatherei16 (b00011).
+  val source1IsScala:   Bool = maskPipeIsSlid && maskPipeReqReg.decodeResult(Decoder.maskPipeUop)(0)
   val source1Select:    UInt = Mux(
     source1IsScala,
     Mux(
