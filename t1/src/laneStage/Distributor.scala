@@ -170,7 +170,11 @@ class Distributor[T <: SlotRequestToVFU, B <: VFUResponseToSlot](enqueue: T, deq
   when(responseFromVfu.fire || requestFromSlot.fire) {
     ffoSuccess := maskAnd(!requestFromSlot.fire, updateFFO)
   }
-  val updateVxsat   = (responseFromVfu.bits.vxsat ## responseFromVfu.bits.clipFail).orR || vxsatResult
+  // Only an active element (set in executeMask) may raise vxsat: a narrowing clip's second execution with an
+  // empty executeMask still returns a response, and its clipFail came from a tail / masked-off element.
+  val responseActive: Bool = (requestReg.bits.executeMask & writeElement1H).orR
+  val updateVxsat   =
+    ((responseFromVfu.bits.vxsat ## responseFromVfu.bits.clipFail).orR && responseActive) || vxsatResult
   when(responseFromVfu.fire || requestFromSlot.fire) {
     vxsatResult := updateVxsat && !requestFromSlot.fire
   }
